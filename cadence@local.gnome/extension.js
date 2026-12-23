@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {Stage,layouts,moves} from './stage.js';
+
+const now=()=>GLib.get_monotonic_time()/1e6;
+const defaults={player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
+    accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
+const file=()=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'cadence','settings.json']));
+
+export default class Cadence extends Extension {
+    enable() {
+        this.settings={...defaults,offsets:{}};
+        try {
+            const [,bytes]=file().load_contents(null);
+            const saved=JSON.parse(new TextDecoder().decode(bytes));
+            if (!('sleepIdle' in saved) && saved.player==='Any MPRIS') saved.player='Auto';
+            Object.assign(this.settings,saved);
+        } catch (_) {}
+        this.settings.demo=false;
+        this._enabled=true;
+        this._track=null; this._rows=[]; this._art=null;
+        this._bass=this._kick=this._soundTime=0;
+        this._source='Waiting for music';
+        this._views=[];
+        this._visibility=0;
+        this._panel();
+        this._rebuild();
+        this._monitors=Main.layoutManager.connect('monitors-changed',()=>this._rebuild());
+        this._start();
+        this._checkVisibility();
+    }
+    _save() {
+        const target=file();
+        GLib.mkdir_with_parents(target.get_parent().get_path(),0o700);
+        target.replace_contents(JSON.stringify({...this.settings,demo:false},null,2),null,false,Gio.FileCreateFlags.PRIVATE,null);
+    }
+    _panel() {
+        this._button=new PanelMenu.Button(0,'Cadence');
+        this._button.add_child(new St.Icon({gicon:Gio.icon_new_for_string(this.path+'/cadence-symbolic.svg'),style_class:'system-status-icon'}));
+        Main.panel.addToStatusArea(this.uuid,this._button);
+        const menu=this._button.menu;
+        this._status=new PopupMenu.PopupMenuItem('Cadence',{reactive:false});
+        menu.addMenuItem(this._status);
+        this._detail=new PopupMenu.PopupMenuItem('Waiting for music',{reactive:false});
+        menu.addMenuItem(this._detail);
+        const timing=new PopupMenu.PopupSubMenuMenuItem('Lyric timing');
+        this._timing=timing;
+        menu.addMenuItem(timing);
+        for (const [text,step] of [['Earlier  ·  0.2 s',200],['Later  ·  0.2 s',-200],['Reset for this song',0]]) {
+            timing.menu.addAction(text,()=>{
+                const k=this._track?.key;
+                if (!k) return;
+                const o=this.settings.offsets;
+                o[k]=step?Math.max(-30000,Math.min(30000,(o[k]??0)+step)):0;
+                this._save(); this._statusText();
+            });
+        }
+        timing.menu.addAction('Reload lyrics',()=>this._command('reload'));
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const choice=(key,label,options)=>{
+            const sub=new PopupMenu.PopupSubMenuMenuItem(label+'   ·   '+this.settings[key]);
+            menu.addMenuItem(sub);
+            const buttons=[];
+            for (const value of options) {
+                const b=sub.menu.addAction(String(value),()=>{
+                    this.settings[key]=value;
+                    sub.label.text=label+'   ·   '+value;
+                    buttons.forEach(([item,v])=>item.setOrnament(v===value?PopupMenu.Ornament.CHECK:PopupMenu.Ornament.NONE));
+                    this._changed(key);
+                });
+                if (value===this.settings[key]) b.setOrnament(PopupMenu.Ornament.CHECK);
+                buttons.push([b,value]);
+            }
+        };
+        choice('player','Player',['Auto','Lyra','YouTube Music','Any MPRIS']);
+        choice('camera','Camera',['Auto','Follow','Stream','Subtle','Off']);
+        choice('layout','Layout',layouts);
+        choice('move','Transition',moves);
+        choice('background','Background',['Album drift','Blurred art','Flow','Gradient','Solid']);
+        choice('fps','Frame limit',[20,30,45,60]);
+        const more=new PopupMenu.PopupSubMenuMenuItem('Display');
+        menu.addMenuItem(more);
+        for (const [key,label] of [['accents','Word accents'],['showSong','Show song info'],['showPlayback','Show playback progress'],
+            ['primary','Primary display only'],['raise','Raise song info'],['invert','Invert palette'],
+            ['sleepIdle','Sleep when idle'],['clock','Idle clock'],['audio','React to output audio'],['demo','Demo lyrics']]) {
+            const b=new PopupMenu.PopupSwitchMenuItem(label,this.settings[key]);
+            b.connect('toggled',(_obj,value)=>{
+                this.settings[key]=value;
+                this._changed(key);
+            });
+            (['sleepIdle','audio','demo'].includes(key)?menu:more.menu).addMenuItem(b);
+        }
+    }
+    _statusText() {
+        const t=this._track;
+        this._status.label.text=t?.key?(t.player+'   ·   '+t.title.slice(0,28)):'Cadence';
+        this._detail.label.text=t?.key && !t.playing?'Paused':this._source;
+        const offset=this.settings.offsets[t?.key]??0;
+        this._timing.label.text='Lyric timing   ·   '+(offset?Math.abs(offset/1000)+' s '+(offset>0?'earlier':'later'):'On time');
+        this._timing.visible=!!t?.key;
+    }
+    _changed(key) {
+        this._save();
+        if (['demo','player','background','audio','invert','sleepIdle'].includes(key)) this._start();
+        this._rebuild();
+        this._checkVisibility();
+    }
+    _rebuild() {
+        this._views.forEach(s=>s.destroy());
+        const lm=Main.layoutManager;
+        this._views=lm.monitors.filter(m=>!this.settings.primary||m.index===lm.primaryIndex).map(m=>{
+            const v=new Stage(lm._backgroundGroup,m,this.settings);
+            v.monitor=m.index;
+            v.load(this._track,this._art);
+            return v;
+        });
+        this._checkVisibility();
+        this._draw();
+    }
+    _command(message) {
+        if (!this._process) return;
+        try {this._process.get_stdin_pipe().write_all(new TextEncoder().encode(message+'\n'),null);}
+        catch (_) {}
+    }
+    _stop() {
+        if (this._restart) { GLib.Source.remove(this._restart); this._restart=0; }
+        const p=this._process;
+        this._process=null;
+        if (p) {
+            try { p.get_stdin_pipe().close(null); } catch (_) {}
+        }
+    }
+    _start() {
+        this._stop();
+        const {demo,player,audio,background,invert,sleepIdle}=this.settings;
+        const proc=Gio.Subprocess.new(['/usr/bin/python3','-B',this.path+'/player.py',
+            JSON.stringify({demo,player,audio,background,invert,sleepIdle})],
+        Gio.SubprocessFlags.STDIN_PIPE|Gio.SubprocessFlags.STDOUT_PIPE);
+        this._process=proc;
+        if (this._covered) this._command('hide');
+        const input=new Gio.DataInputStream({base_stream:proc.get_stdout_pipe()});
+        const read=()=>input.read_line_async(GLib.PRIORITY_DEFAULT,null,(obj,res)=>{
+            if (proc!==this._process) return;
+            let str;
+            try {
+                [str]=obj.read_line_finish_utf8(res);
+                if (str!==null) this._receive(JSON.parse(str));
+            } catch (e) { console.error('Cadence bridge',e); }
+            if (str!=null) read();
+            else {
+                this._track=null; this._checkVisibility();
+                this._source='Reconnecting…'; this._statusText();
+                this._restart=GLib.timeout_add(GLib.PRIORITY_DEFAULT,4000,()=>{
+                    this._restart=0;
+                    if (this._enabled) this._start();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
+        });
+        read();
+    }
+    _receive(msg) {
+        if (msg.track) {
+            const same=this._track?.key===msg.track.key;
+            this._track=msg.track;
+            this._track.seed=Math.random();
+            this._source=this._track.key?(this._track.playing?'Finding lyrics…':'Paused'):'Waiting for music';
+            this._rows=[];
+            if (!same) this._art=null;
+            this._views.forEach(s=>s.load(this._track,this._art));
+            this._checkVisibility();
+        } else if (msg.clock) {
+            const t=this._track;
+            const changed=t.playing!==msg.clock.playing;
+            const expected=t.pos+(msg.clock.stamp-t.stamp)*t.rate;
+            if (!changed && t.playing && Math.abs(msg.clock.pos-expected)<.16)
+                msg.clock.pos=expected*.82+msg.clock.pos*.18;
+            Object.assign(t,msg.clock);
+            if (!changed) return;
+            if (t.playing && this._source==='Paused') this._source='Finding lyrics…';
+            this._checkVisibility();
+        } else if (msg.rows) {
+            this._rows=msg.rows;
+            this._source=msg.source+(msg.rows.length?'   ·   '+(msg.rows.some(r=>r[2].length)?'Word sync':'Line sync'):'');
+            this._views.forEach(s=>s.last=null);
+        } else if (msg.art) {
+            this._art=msg.art;
+            this._views.forEach(s=>s.load(this._track,msg.art));
+        } else if ('bass' in msg) {
+            this._bass=msg.bass;
+            this._kick=msg.kick;
+            this._soundTime=now();
+            return;
+        }
+        this._statusText();
+        this._draw();
+    }
+    _checkVisibility() {
+        const sleep=this.settings.sleepIdle && !this._track?.playing;
+        for (const v of this._views) v.root.visible=!sleep;
+        if (sleep) {
+            if (this._visibility) GLib.Source.remove(this._visibility);
+            if (this._timer) GLib.Source.remove(this._timer);
+            this._timer=this._visibility=this._ms=0;
+            return;
+        }
+        if (!this._visibility) this._visibility=GLib.timeout_add(GLib.PRIORITY_DEFAULT,800,()=>{
+            this._checkVisibility();
+            return GLib.SOURCE_CONTINUE;
+        });
+        const ws=global.workspace_manager.get_active_workspace();
+        const windows=ws?.list_windows()??[];
+        for (const view of this._views)
+            view.covered=windows.some(w=>w.get_monitor()===view.monitor && w.showing_on_its_workspace() &&
+                (w.is_fullscreen()||w.is_maximized()));
+        const covered=this._views.every(v=>v.covered)||Main.overview.visible;
+        if (covered!==this._covered) {
+            this._covered=covered;
+            this._command(covered?'hide':'show');
+        }
+        const ms=covered?0:this._track?.playing?Math.round(1000/this.settings.fps):1000;
+        if (this._ms===ms) return;
+        this._ms=ms;
+        if (this._timer) {GLib.Source.remove(this._timer); this._timer=0;}
+        if (ms) this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,ms,()=>{
+            this._draw();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+    _draw() {
+        const t=this._track;
+        if (this.settings.sleepIdle && !t?.playing) return;
+        const n=now();
+        const pos=t?.playing?t.pos+(n-t.stamp)*t.rate:(t?.pos??0);
+        const gain=this.settings.audio?Math.max(0,Math.min(1,1.5-5*(n-this._soundTime))):0;
+        this._views.forEach(s=>{
+            if (!s.covered) s.frame(pos,this._rows,n,this._bass*gain,this._kick*gain);
+        });
+    }
+    disable() {
+        this._enabled=false;
+        this._stop();
+        for (const id of [this._timer,this._visibility]) if (id) GLib.Source.remove(id);
+        this._timer=0; this._ms=null; this._covered=null;
+        if (this._monitors) Main.layoutManager.disconnect(this._monitors);
+        this._views.forEach(s=>s.destroy()); this._views=[];
+        this._button?.destroy();
+        this._button=this._status=this._detail=this._timing=this._track=this._art=this._rows=null;
+    }
+}

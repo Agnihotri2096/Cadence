@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.zip
+.venv/
+.env
+*.lrc
+settings.json
+.cache/

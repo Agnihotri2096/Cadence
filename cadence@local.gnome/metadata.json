@@ -1,0 +1,8 @@
+{
+  "uuid": "cadence@local.gnome",
+  "name": "Cadence",
+  "description": "Kinetic lyrics and album colours behind your windows. Open the waveform in the panel for controls.",
+  "shell-version": ["51"],
+  "url": "https://github.com/Agnihotri2096/Cadence",
+  "version": 2
+}

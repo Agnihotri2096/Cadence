@@ -1,0 +1,90 @@
+# Cadence
+
+**Turn your GNOME wallpaper into a lyric video.** Cadence follows your music, animates words in time and builds a colour palette from the album cover. Pause the music and your usual desktop returns.
+
+![Cadence showing a line of original demo lyrics in the Headliner layout](media/headliner.jpg)
+
+[Watch the 16-second demo](media/cadence.mp4) · [Download a release](https://github.com/Agnihotri2096/Cadence/releases/latest)
+
+## Install on Arch Linux
+
+Tested with **GNOME Shell 51.2 on Wayland**. The extension targets GNOME 51. No Wallpaper Engine or separate startup service is needed.
+
+1. Check your shell version with `gnome-shell --version`.
+2. Install dependencies. The audio meter uses the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service.
+
+   ```sh
+   sudo pacman -S --needed git python-gobject python-numpy python-pillow python-yaml libpulse noto-fonts ttf-liberation
+   ```
+
+3. Install for your own account. Run the installer without sudo.
+
+   ```sh
+   git clone https://github.com/Agnihotri2096/Cadence.git
+   cd Cadence
+   ./install.sh
+   ```
+
+4. Sign out of GNOME and back in once. Open the **waveform icon** in the panel. Start a song, minimize your windows, or switch on **Demo lyrics** for a silent test. Switch the demo off to follow your player again.
+
+The release ZIP also contains the installer. Extract it and run `bash install.sh` from its folder. IBM Plex Sans is optional. If a font is missing, GNOME uses a fallback.
+
+## Try the layouts
+
+Choose **Layout → Mixed** for automatic changes or pick any of 14 layouts and 13 transitions. Mixed uses repeated lines, gaps and some English lyric cues to style sections. It preserves the original lyrics.
+
+| Layout | What it does |
+| --- | --- |
+| Headliner | Sets the last word in oversized italic type between two rotating stars |
+| Cutout | Places the words on tilted paper strips that pop as they are sung |
+| Swell | Moves words along a wave that responds to bass |
+| Afterimage | Trails layers of type behind each word |
+
+**Display → Word accents** controls the underline that follows the current word. Cutout uses the paper strips for emphasis. For a quieter desktop, choose **Camera → Subtle**.
+
+Cadence draws above the normal desktop background and behind your windows. It leaves your saved wallpaper intact. GNOME's overview and lock screen keep their own backgrounds. To restore the regular desktop, turn off Cadence in Extensions or run
+```sh
+gnome-extensions disable cadence@local.gnome
+```
+To turn it back on after GNOME has discovered it, run
+```sh
+gnome-extensions enable cadence@local.gnome
+```
+
+## Sleep when idle
+
+The waveform menu has **Sleep when idle** enabled by default. Your own wallpaper returns when playback pauses, stops or the player closes. Animation timers and audio monitoring stop. A small listener waits for MPRIS changes, the same playback information used by GNOME media controls. It also checks every 15 seconds for missed signals. A paused media card alone does not wake the wallpaper. Switch sleep off to use the idle clock.
+
+## Music sources
+
+- **Lyra** reports its position and track ID through MPRIS. Cadence asks the installed `lyra-cli` for synchronized Apple Music lyrics, including word timings when available. No separate Apple login is needed.
+- **YouTube Music** can run in a browser or a desktop client. Auto recognizes the music.youtube.com URL and common dedicated clients. Regular YouTube links are excluded. When a browser hides its URL, Auto and YouTube Music skip it because the source cannot be verified. **Any MPRIS** also accepts unidentified media and can include private videos. Keep Auto for music-only playback.
+- Auto follows the most recently started recognized player. Select Lyra or YouTube Music to keep the wallpaper on one source.
+- The panel shows **Word sync** when timestamps for individual words are available. **Line sync** means Cadence estimates word spacing from the line duration. The song title fills instrumental gaps and songs without matching synced lyrics. Repeats and gaps guide the section and camera choices.
+- **Lyric timing** moves a song earlier or later in 0.2-second steps. Reset or reload from that same menu. A local file takes priority over all services. Save a UTF-8 file at `~/.local/share/cadence/lyrics/Artist - Title.lrc` using the exact player metadata, replacing slashes in the filename with underscores. Select **Reload lyrics**. Both standard and enhanced LRC work.
+
+## Appearance and performance
+
+In the waveform menu, open **Display**. Turn off **Show song info** to hide the cover, title, artist and the title that normally appears during lyric gaps. Turn off **Show playback progress** to hide the timer, progress bar and small audio meter. Both switches start on and are saved independently. Turning both off keeps lyrics and audio-reactive lighting running.
+
+Start with **Auto** camera, **Mixed** layout and transition, **Album drift** and **30 FPS**. Follow pans between lines and occasionally zooms. Stream sweeps lines across the screen. Subtle fades the words in. Off shows whole lines without camera motion. To remove background motion too, choose Solid and switch off audio reactivity.
+
+**Display** offers primary-only output, raised song info, palette inversion and an idle clock. All monitors mirror the song by default. Rendering pauses when maximized or fullscreen windows cover all target monitors. **React to output audio** samples the default PipeWire output monitor through PulseAudio compatibility. Audio stays in memory and is never saved or sent. If you use an exclusive audio device, output levels may be unavailable.
+
+## Data and troubleshooting
+
+When local or Lyra lyrics are unavailable, Cadence sends the artist and title to [LRCLIB](https://lrclib.net/docs), then to NetEase if needed. Availability varies by region and track. Artwork loads from the local file or HTTPS URL published by the player. Public lyric results are reused for up to 30 days. Artwork and public lyric files are under `~/.cache/cadence`. Settings and per-song offsets live in `~/.config/cadence/settings.json`. Cadence does not write the Lyra CLI lyric response to disk.
+
+If the waveform is missing after login, check Extensions and run `gnome-extensions info cadence@local.gnome`. If no player appears, check `playerctl -l` and your browser's media integration. If the browser omits its position, the clock starts when Cadence detects the song and seeks may be inaccurate. To see extension errors, run `journalctl --user -b -g 'Cadence|cadence@local.gnome'`.
+
+## Update or remove
+
+The installer leaves existing installations alone. To update a Git checkout, run `git pull --ff-only`, then `gnome-extensions uninstall cadence@local.gnome` and `./install.sh`. Sign out and back in. To remove Cadence, just run the uninstall command. Settings and cached files stay in your account.
+
+## Development
+
+Run `python3 -B test.py` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, animation in `stage.js`, and a Python helper for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
+
+## License
+
+Cadence is free software under the [GNU General Public License](LICENSE), version 3 or any later version (GPL-3.0-or-later). The demo uses original lines. Third-party lyrics and album artwork are fetched at runtime and are not bundled with the project.
