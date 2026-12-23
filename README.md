@@ -2,9 +2,21 @@
 
 **Turn your GNOME wallpaper into a lyric video.** Cadence follows your music, animates words in time and builds a colour palette from the album cover. Pause the music and your usual desktop returns.
 
-![Cadence showing a line of original demo lyrics in the Headliner layout](media/headliner.jpg)
+![Lyric film with glowing lyrics along a neon highway](media/highway.jpg)
 
-[Watch the 16-second demo](media/cadence.mp4) · [Download a release](https://github.com/Agnihotri2096/Cadence/releases/latest)
+[Watch Lyric film](media/lyric-film.mp4) · [Classic typography demo](media/cadence.mp4) · [Download a release](https://github.com/Agnihotri2096/Cadence/releases/latest)
+
+## New in 1.1 · Lyric film
+
+Open the waveform menu and turn on **Lyric film**. To preview all six scenes without a player, also enable **Demo lyrics**. The first 24 seconds take you from a city clock to a neon highway, a phone conversation, a ringed planet, sunset waves and a spinning record. Switch Demo lyrics off to follow your music.
+
+Scenes use English word cues, section estimates and timing. For example, “phone” can put lyrics inside a chat bubble, while “road” can send the words racing along a highway. All languages use the timing and section rules. Quick lines share a scene for at least 2.65 seconds, and seeking back brings back the same illustration.
+
+- **Camera → Subtle** slows the artwork and fades in the words. **Off** uses still illustrations with whole lines. Other camera choices use the film's own movement.
+- **Display → Word accents** adds a pulse to the current word. Hide song info and playback progress for a clean screen like the preview.
+- Film uses its own colours, backgrounds, transitions and typography. Turn it off to restore your saved classic settings. With no synced lyrics, the film stays on the space scene and follows your song-title visibility setting.
+
+Already installed? [Update in place](#update-or-remove). Lyric film starts off so your current desktop stays the same until you choose it.
 
 ## Install on Arch Linux
 
@@ -79,11 +91,20 @@ If the waveform is missing after login, check Extensions and run `gnome-extensio
 
 ## Update or remove
 
-The installer leaves existing installations alone. To update a Git checkout, run `git pull --ff-only`, then `gnome-extensions uninstall cadence@local.gnome` and `./install.sh`. Sign out and back in. To remove Cadence, just run the uninstall command. Settings and cached files stay in your account.
+For a Git installation, open the Cadence checkout and run
+
+```sh
+git pull --ff-only
+./install.sh --update
+```
+
+For a ZIP installation, extract the new release and run `bash install.sh --update` from that folder. This replaces Cadence code files, enables the extension and keeps your settings and lyric offsets. Back up any edits you made to the installed source first. Sign out of GNOME and back in once so the new modules load.
+
+To remove Cadence, run `gnome-extensions uninstall cadence@local.gnome`. Settings and cached files stay in your account.
 
 ## Development
 
-Run `python3 -B test.py` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, animation in `stage.js`, and a Python helper for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
+Run `gjs -m test-story.js` for scene selection and `python3 -B test.py` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, classic animation in `stage.js`, illustrated scenes in `film.js` and `story.js`, and a Python helper for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
 
 ## License
 

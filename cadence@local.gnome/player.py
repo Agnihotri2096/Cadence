@@ -20,10 +20,10 @@ PREFIX='org.mpris.MediaPlayer2.'
 PLAYER='org.mpris.MediaPlayer2.Player'
 DEMO=parse("""[00:00.00]In the quiet hours
 [00:04.00]We chase the light
-[00:08.00]Past the city limits
+[00:08.00]Tell me a secret
 [00:12.00]Turn up the sky
 [00:16.00]Let the colour spill
-[00:20.00]We chase the light
+[00:20.00]Play it again
 [00:24.00]Again and again
 [00:28.00]Turn up the sky""")
 

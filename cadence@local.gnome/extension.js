@@ -9,7 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Stage,layouts,moves} from './stage.js';
 
 const now=()=>GLib.get_monotonic_time()/1e6;
-const defaults={player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
+const defaults={film:false,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
     accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
 const file=()=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'cadence','settings.json']));
 
@@ -66,6 +66,10 @@ export default class Cadence extends Extension {
         const choice=(key,label,options)=>{
             const sub=new PopupMenu.PopupSubMenuMenuItem(label+'   ·   '+this.settings[key]);
             menu.addMenuItem(sub);
+            if (['layout','move','background'].includes(key)) {
+                traditional.push(sub);
+                sub.visible=!this.settings.film;
+            }
             const buttons=[];
             for (const value of options) {
                 const b=sub.menu.addAction(String(value),()=>{
@@ -78,6 +82,14 @@ export default class Cadence extends Extension {
                 buttons.push([b,value]);
             }
         };
+        const film=new PopupMenu.PopupSwitchMenuItem('Lyric film',this.settings.film);
+        menu.addMenuItem(film);
+        const traditional=[];
+        film.connect('toggled',(_item,enabled)=>{
+            this.settings.film=enabled;
+            for (const sub of traditional) sub.visible=!enabled;
+            this._changed('film');
+        });
         choice('player','Player',['Auto','Lyra','YouTube Music','Any MPRIS']);
         choice('camera','Camera',['Auto','Follow','Stream','Subtle','Off']);
         choice('layout','Layout',layouts);

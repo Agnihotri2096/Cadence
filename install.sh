@@ -9,12 +9,28 @@ if [[ "$(gnome-shell --version)" != *" 51."* ]]; then
     exit 1
 fi
 /usr/bin/python3 -B -c 'import gi, numpy, PIL'
-if [[ -e "$dest" || -L "$dest" ]]; then
-    echo "Already installed at $dest. No files were replaced." >&2
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--update" ) ]]; then
+    echo 'Usage: ./install.sh [--update]' >&2
     exit 1
 fi
+if [[ -e "$dest" || -L "$dest" ]]; then
+    if [[ "${1:-}" != "--update" ]]; then
+        echo "Already installed at $dest. Run ./install.sh --update to upgrade." >&2
+        exit 1
+    fi
+    if [[ -L "$dest" || ! -f "$dest/metadata.json" ]]; then
+        echo "Expected a regular Cadence extension directory at $dest." >&2
+        exit 1
+    fi
+    /usr/bin/python3 -B - "$dest/metadata.json" "$id" <<'CHECK'
+import json, sys
+with open(sys.argv[1]) as f:
+    if json.load(f).get('uuid') != sys.argv[2]:
+        raise SystemExit("This installation belongs to another extension.")
+CHECK
+fi
 install -d "$dest"
-install -m 644 "$id/"{art.py,cadence-symbolic.svg,extension.js,lyrics.py,metadata.json,player.py,stage.js} "$dest/"
+install -m 644 "$id/"{art.py,cadence-symbolic.svg,extension.js,film.js,story.js,lyrics.py,metadata.json,player.py,stage.js} "$dest/"
 /usr/bin/python3 -B - <<'PY'
 from gi.repository import Gio
 uuid='cadence@local.gnome'
