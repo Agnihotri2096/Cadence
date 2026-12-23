@@ -41,6 +41,87 @@ def palette(pic):
 def rgb(h,s,v):
     return np.array(colorsys.hsv_to_rgb(h,s,v))*255
 
+def luminance(col):
+    def linear(c):
+        v=c/255
+        return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
+    return sum(w*linear(c) for w,c in zip((.2126,.7152,.0722),col))
+
+def tone(col, target, lighter):
+    """Adjust only brightness toward white or black, keeping the original hue."""
+    if (luminance(col)>=target)==lighter:
+        return col
+    lo,hi=0.,1.
+    end=255 if lighter else 0
+    for _ in range(10):
+        mid=(lo+hi)/2
+        trial=tuple(round(c+(end-c)*mid) for c in col)
+        if (luminance(trial)>=target)==lighter:
+            hi=mid
+        else:
+            lo=mid
+    return tuple(round(c+(end-c)*hi) for c in col)
+
+def shade(col, level):
+    return tone(col,level,luminance(col)<level)
+
+def album_themes(pic):
+    """Return twelve coordinated sets of edge, centre, text and two accents."""
+    if pic is None:
+        return []
+    sample=pic.convert('RGB').resize((96,96))
+    colors=sample.quantize(colors=24).convert('RGB').getcolors()
+    colors=sorted(colors,reverse=True)
+    dominant=colors[0][1]
+    candidates=[(n,c) for n,c in colors if n>=46]
+    swatches=[dominant]
+    # Keep small but vivid details such as type or a coloured stripe.
+    while len(swatches)<6:
+        scores=[]
+        for n,c in candidates:
+            distance=min(math.dist(c,s) for s in swatches)
+            if distance>48:
+                scores.append((distance*n**.30*(1+(max(c)-min(c))/200),c))
+        if not scores: break
+        swatches.append(max(scores)[1])
+    def chroma(c):
+        return max(c)-min(c)
+    accents=sorted(swatches,key=chroma,reverse=True)
+    vivid=[c for c in accents if chroma(c)>=max(16,chroma(accents[0])*.32)] or accents
+    bright=max(swatches,key=luminance)
+    dark=min(swatches,key=luminance)
+    def at(seq,i):
+        return seq[i%len(seq)]
+    result=[]
+    levels=[.034,.086,.06,.091,.025,.07,.046,.097,.054,.082,.019,.075]
+    for i in range(12):
+        # Trade ink and paper more often for light covers.
+        light=(i%4==0 if luminance(dominant)>.54 else i%6==3)
+        base=at(swatches,i) if i%2==0 else at(vivid,i//2)
+        edge=at(swatches,i//3) if i%3 else dominant
+        if light:
+            bg=[shade(edge,.57+.012*i),shade(base,.77+.013*i)]
+            ink=dark
+            limit=(min(map(luminance,bg))+.05)/4.6-.05
+        else:
+            bg=[shade(edge,.003+.0014*i),shade(base,levels[i])]
+            ink=bright
+            limit=4.6*(max(map(luminance,bg))+.05)-.05
+        # Preserve true cover colours whenever they already have enough contrast.
+        primary=at(vivid,i)
+        secondary=at(vivid,i+1)
+        text=tone(ink,.014 if light else .86,not light)
+        emphasis=tone(primary,limit,not light)
+        detail=tone(secondary,limit,not light)
+        if math.dist(text,emphasis)<45:
+            emphasis=shade(primary,limit+(-.004 if light else .018))
+        if math.dist(detail,emphasis)<45:
+            detail=tone(secondary,(limit+(.014 if light else .86))/2,not light)
+            if math.dist(detail,emphasis)<35:
+                detail=text
+        result.append(['%02x%02x%02x'%c for c in [*bg,text,emphasis,detail]])
+    return result
+
 def prepare(uri,mode,invert):
     directory=CACHE/'art'
     directory.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -50,7 +131,11 @@ def prepare(uri,mode,invert):
     glow=directory/(key+'-light.png')
     meta=directory/(key+'.txt')
     def result():
-        return dict(bg=base.as_uri(),glow=glow.as_uri(),cover=cover.as_uri() if cover.exists() else '',accent=meta.read_text(),retry=bool(uri and not cover.exists()))
+        themes=[]
+        if cover.exists():
+            with Image.open(cover) as cached:
+                themes=album_themes(cached)
+        return dict(themes=themes,bg=base.as_uri(),glow=glow.as_uri(),cover=cover.as_uri() if cover.exists() else '',accent=meta.read_text(),retry=bool(uri and not cover.exists()))
     if meta.exists() and base.exists() and glow.exists() and (not uri or cover.exists()): return result()
     pic=None
     if uri:

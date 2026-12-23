@@ -104,7 +104,7 @@ export class Stage {
             if (drift || opt.background==='Flow' || opt.audio)
                 this.light=image(this.root,art.glow,0,0,w,h);
         }
-        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt):null;
+        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key):null;
         this.canvas=group(this.root,0,0,w,h);
         this.kineticRow=null;
         if (!track?.key) return;

@@ -9,6 +9,34 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0,str(Path(__file__).resolve().parent/'cadence@local.gnome'))
 import lyrics
 import player
+from art import album_themes,luminance,Image
+
+class Palette(unittest.TestCase):
+    def test_album_colours(self):
+        self.assertEqual(album_themes(None),[])
+        for colour in ['black','white','red','#123478','#bb8888']:
+            pic=Image.new('RGB',(96,96),colour)
+            palettes=album_themes(pic)
+            self.assertEqual(len(set(tuple(t) for t in palettes)),12)
+            for theme in palettes:
+                self.assertEqual(len(theme),5)
+                values=[luminance(bytes.fromhex(x))+.05 for x in theme]
+                for a in values[:2]:
+                    for b in values[2:]:
+                        self.assertGreaterEqual(max(a,b)/min(a,b),4.5)
+                if colour in ['black','white']:
+                    self.assertTrue(all(len(set(bytes.fromhex(x)))==1 for x in theme))
+
+    def test_distinct_swatches(self):
+        pic=Image.new('RGB',(96,96),'#202020')
+        pic.paste('#ff8000',(0,0,32,96))
+        pic.paste('#00ffff',(84,0,96,96))
+        themes=album_themes(pic)
+        colours={c for theme in themes for c in theme[3:]}
+        self.assertIn('ff8000',colours)
+        self.assertIn('00ffff',colours)
+        self.assertEqual(themes,album_themes(pic))
+
 
 class Media(unittest.TestCase):
     def setUp(self):

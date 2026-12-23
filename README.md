@@ -6,13 +6,19 @@
 
 [Watch Kinetic type](media/kinetic.mp4) · [Classic typography demo](media/cadence.mp4) · [Download a release](https://github.com/Agnihotri2096/Cadence/releases/latest)
 
-## New in 1.2 · Kinetic type
+## Album colours in Kinetic type
+
+Cadence samples the cover locally and builds 12 combinations of background, text and accents. Dominant colours set the backdrop, while smaller vivid details can highlight a word. Cadence lightens or darkens the sampled colours for contrast. Monochrome covers stay monochrome.
+
+Songs on one album share the same colours in different orders. Seeking and replaying a track restore its colour sequence on all monitors. If artwork is unavailable, Cadence uses 16 built-in palettes in a track-specific order. You can hide the song card and still use the cover colours.
+
+## Kinetic type
 
 Words land in tight stacks, turn sideways and grow into the next phrase. The camera tracks the active word, then pulls back to show the complete line. Oversized type, neon glows and outline echoes alternate across four compositions.
 
 **Kinetic type** is enabled by default and replaces the illustrated mode. Select **Demo lyrics** from the waveform menu for a silent preview. Switch the demo off to follow your music.
 
-- Six background and text palettes blend at lyric boundaries, spacing changes at least 2.75 seconds apart. During playback without timed lyrics, the colours change every eight seconds.
+- Background and text palettes blend at lyric boundaries, spacing changes at least 2.75 seconds apart. During playback without timed lyrics, the colours change every eight seconds.
 - **Camera → Stream** follows words more closely. **Subtle** fades them in without rotation. **Off** shows complete lines without camera movement.
 - **Display → Word accents** enables a beat pulse. Turn off **Show song info** and **Show playback progress** for just the lyrics.
 - Turn off **Kinetic type** for the classic layouts, transitions and album backgrounds. Your previous classic settings are preserved.

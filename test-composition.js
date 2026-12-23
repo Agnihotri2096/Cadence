@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import {compose,cues} from './cadence@local.gnome/composition.js';
+import {compose,cues,trackThemes} from './cadence@local.gnome/composition.js';
 function check(condition,message) {
     if(!condition) throw new Error(message);
 }
@@ -16,4 +16,10 @@ for(const style of [0,1,2,3]) for(const count of [1,2,3,6,12,70]) {
 }
 const lines=[[0,'a'],[1,'b'],[2,'c'],[3,'d'],[6,''],[7,'e']];
 check(cues(lines).join(',')==='0,0,0,1,1,2','Palette timing');
+const ids=Array.from({length:12},(_,i)=>i);
+const sequence=trackThemes(ids,'song1');
+check(cues(ids.map(i=>[i*3,'a']))[11]===11,'all palettes are reachable');
+check(new Set(sequence).size===12 && ids[0]===0,'album colours only');
+check(sequence.join()===trackThemes(ids,'song1').join(),'repeatable order');
+check(sequence.join()!==trackThemes(ids,'song2').join(),'per-song order');
 print('Composition tests passed');

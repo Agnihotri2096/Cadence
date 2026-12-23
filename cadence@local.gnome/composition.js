@@ -5,7 +5,7 @@ export function cues(rows) {
     return rows.map(([t,text])=>{
         if (text && t-start>=2.75) {
             start=t;
-            palette=(palette+1)%6;
+            palette++;
         }
         return Math.max(0,palette);
     });
@@ -51,4 +51,18 @@ export function compose(metrics,style) {
         items.unshift(side);
     }
     return {width:1000+offset,height,items};
+}
+
+// Order the same album's colours differently for each song. A seek or replay
+// must land on the same palette on every monitor.
+export function trackThemes(themes,key) {
+    const result=themes.slice();
+    let seed=2166136261;
+    for (const c of key) seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+    for(let n=result.length-1;n>0;n--) {
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        const j=Math.floor(seed/4294967296*(n+1));
+        [result[n],result[j]]=[result[j],result[n]];
+    }
+    return result;
 }

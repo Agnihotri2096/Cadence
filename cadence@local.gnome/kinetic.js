@@ -4,16 +4,26 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 import St from 'gi://St';
-import {compose,cues} from './composition.js';
+import {compose,cues,trackThemes} from './composition.js';
 
 // Edge, centre, body, emphasis, secondary.
-const themes=[
+const fallbackThemes=[
     ['08060f','30112f','fff7fe','ff399f','ffe359'],
     ['e8e2d8','fffaf2','16141d','ce102e','16141d'],
     ['060d2a','122e77','fff9eb','61f6fb','ff613e'],
     ['270520','7e123f','fff1dc','ffd35a','ff7eb5'],
     ['0b0818','281653','fff8f5','c59bff','ff498e'],
     ['08231f','095046','fff7dc','d2ff50','73e8fb'],
+    ['160d08','53220a','fff0d4','ffa667','ffe2a8'],
+    ['101424','1b3d49','f4fdff','74f2d3','ffe49e'],
+    ['e3e2fc','fff8ff','151433','6025a2','004572'],
+    ['110b13','432439','ffefde','fc8b9c','e7baff'],
+    ['191309','47410b','ffffdb','ffe342','adffb3'],
+    ['020e1c','0b395f','e6f4ff','92cdff','ffaab8'],
+    ['edcfa8','fff6dc','361b11','98240e','185449'],
+    ['030306','28292e','ffffff','cbccd4','e9e9ea'],
+    ['210b18','531024','ffe6f1','ff8893','ffd566'],
+    ['080a20','343169','f8f4ff','a6e7ff','ffb5ec'],
 ];
 const rgb=hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 const clamp=v=>Math.min(1,Math.max(0,v));
@@ -161,7 +171,9 @@ function perform(block,time,age,w,h,opt,energy) {
     root.opacity=Math.round(255*(1-enter));
 }
 export class Kinetic {
-    constructor(parent,w,h,opt) {
+    constructor(parent,w,h,opt,album,key) {
+        const source=album?.length?album:fallbackThemes;
+        this.themes=key==='demo'?source:trackThemes(source,key);
         this.w=w;this.h=h;this.opt=opt;
         this.ctx=PangoCairo.FontMap.get_default().create_context();
         this.root=group(parent,0,0,w,h);
@@ -172,7 +184,7 @@ export class Kinetic {
         if(this.rows!==rows) {
             this.rows=rows;this.cues=cues(rows);this.key=null;
         }
-        const {w,h,opt}=this;
+        const {w,h,opt,themes}=this;
         const still=opt.camera==='Off';
         const fallback=title && !still?Math.floor(Math.max(0,sec-(rows[i]?.[0]??0))/8):0;
         const index=((this.cues[i]??0)+fallback)%themes.length;
