@@ -2,21 +2,22 @@
 
 **Turn your GNOME wallpaper into a lyric video.** Cadence follows your music, animates words in time and builds a colour palette from the album cover. Pause the music and your usual desktop returns.
 
-![Lyric film with glowing lyrics along a neon highway](media/highway.jpg)
+![A stack of lyrics with bright pink and yellow emphasis](media/kinetic.jpg)
 
-[Watch Lyric film](media/lyric-film.mp4) · [Classic typography demo](media/cadence.mp4) · [Download a release](https://github.com/Agnihotri2096/Cadence/releases/latest)
+[Watch Kinetic type](media/kinetic.mp4) · [Classic typography demo](media/cadence.mp4) · [Download a release](https://github.com/Agnihotri2096/Cadence/releases/latest)
 
-## New in 1.1 · Lyric film
+## New in 1.2 · Kinetic type
 
-Open the waveform menu and turn on **Lyric film**. To preview all six scenes without a player, also enable **Demo lyrics**. The first 24 seconds take you from a city clock to a neon highway, a phone conversation, a ringed planet, sunset waves and a spinning record. Switch Demo lyrics off to follow your music.
+Words land in tight stacks, turn sideways and grow into the next phrase. The camera tracks the active word, then pulls back to show the complete line. Oversized type, neon glows and outline echoes alternate across four compositions.
 
-Scenes use English word cues, section estimates and timing. For example, “phone” can put lyrics inside a chat bubble, while “road” can send the words racing along a highway. All languages use the timing and section rules. Quick lines share a scene for at least 2.65 seconds, and seeking back brings back the same illustration.
+**Kinetic type** is enabled by default and replaces the illustrated mode. Select **Demo lyrics** from the waveform menu for a silent preview. Switch the demo off to follow your music.
 
-- **Camera → Subtle** slows the artwork and fades in the words. **Off** uses still illustrations with whole lines. Other camera choices use the film's own movement.
-- **Display → Word accents** adds a pulse to the current word. Hide song info and playback progress for a clean screen like the preview.
-- Film uses its own colours, backgrounds, transitions and typography. Turn it off to restore your saved classic settings. With no synced lyrics, the film stays on the space scene and follows your song-title visibility setting.
+- Six background and text palettes blend at lyric boundaries, spacing changes at least 2.75 seconds apart. During playback without timed lyrics, the colours change every eight seconds.
+- **Camera → Stream** follows words more closely. **Subtle** fades them in without rotation. **Off** shows complete lines without camera movement.
+- **Display → Word accents** enables a beat pulse. Turn off **Show song info** and **Show playback progress** for just the lyrics.
+- Turn off **Kinetic type** for the classic layouts, transitions and album backgrounds. Your previous classic settings are preserved.
 
-Already installed? [Update in place](#update-or-remove). Lyric film starts off so your current desktop stays the same until you choose it.
+Already installed? [Update in place](#update-or-remove).
 
 ## Install on Arch Linux
 
@@ -41,9 +42,9 @@ Tested with **GNOME Shell 51.2 on Wayland**. The extension targets GNOME 51. No 
 
 The release ZIP also contains the installer. Extract it and run `bash install.sh` from its folder. IBM Plex Sans is optional. If a font is missing, GNOME uses a fallback.
 
-## Try the layouts
+## Classic layouts
 
-Choose **Layout → Mixed** for automatic changes or pick any of 14 layouts and 13 transitions. Mixed uses repeated lines, gaps and some English lyric cues to style sections. It preserves the original lyrics.
+Turn off **Kinetic type** and choose **Layout → Mixed** for automatic changes or pick any of 14 layouts and 13 transitions. Mixed uses repeated lines, gaps and some English lyric cues to style sections. It preserves the original lyrics.
 
 | Layout | What it does |
 | --- | --- |
@@ -79,7 +80,7 @@ The waveform menu has **Sleep when idle** enabled by default. Your own wallpaper
 
 In the waveform menu, open **Display**. Turn off **Show song info** to hide the cover, title, artist and the title that normally appears during lyric gaps. Turn off **Show playback progress** to hide the timer, progress bar and small audio meter. Both switches start on and are saved independently. Turning both off keeps lyrics and audio-reactive lighting running.
 
-Start with **Auto** camera, **Mixed** layout and transition, **Album drift** and **30 FPS**. Follow pans between lines and occasionally zooms. Stream sweeps lines across the screen. Subtle fades the words in. Off shows whole lines without camera motion. To remove background motion too, choose Solid and switch off audio reactivity.
+In classic mode, start with **Auto** camera, **Mixed** layout and transition, **Album drift** and **30 FPS**. Follow pans between lines and occasionally zooms. Stream sweeps lines across the screen. Subtle fades the words in. Off shows whole lines without camera motion. To remove background motion too, choose Solid and switch off audio reactivity.
 
 **Display** offers primary-only output, raised song info, palette inversion and an idle clock. All monitors mirror the song by default. Rendering pauses when maximized or fullscreen windows cover all target monitors. **React to output audio** samples the default PipeWire output monitor through PulseAudio compatibility. Audio stays in memory and is never saved or sent. If you use an exclusive audio device, output levels may be unavailable.
 
@@ -104,7 +105,7 @@ To remove Cadence, run `gnome-extensions uninstall cadence@local.gnome`. Setting
 
 ## Development
 
-Run `gjs -m test-story.js` for scene selection and `python3 -B test.py` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, classic animation in `stage.js`, illustrated scenes in `film.js` and `story.js`, and a Python helper for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
+Run `gjs -m test-composition.js` for layout and palette checks and `python3 -B test.py` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, classic animation in `stage.js`, kinetic typography in `kinetic.js` and `composition.js`, and a Python helper for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
 
 ## License
 

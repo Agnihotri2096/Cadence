@@ -9,7 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Stage,layouts,moves} from './stage.js';
 
 const now=()=>GLib.get_monotonic_time()/1e6;
-const defaults={film:false,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
+const defaults={kinetic:true,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
     accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
 const file=()=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'cadence','settings.json']));
 
@@ -19,6 +19,7 @@ export default class Cadence extends Extension {
         try {
             const [,bytes]=file().load_contents(null);
             const saved=JSON.parse(new TextDecoder().decode(bytes));
+            delete saved.film;
             if (!('sleepIdle' in saved) && saved.player==='Any MPRIS') saved.player='Auto';
             Object.assign(this.settings,saved);
         } catch (_) {}
@@ -68,7 +69,7 @@ export default class Cadence extends Extension {
             menu.addMenuItem(sub);
             if (['layout','move','background'].includes(key)) {
                 traditional.push(sub);
-                sub.visible=!this.settings.film;
+                sub.visible=!this.settings.kinetic;
             }
             const buttons=[];
             for (const value of options) {
@@ -82,13 +83,13 @@ export default class Cadence extends Extension {
                 buttons.push([b,value]);
             }
         };
-        const film=new PopupMenu.PopupSwitchMenuItem('Lyric film',this.settings.film);
-        menu.addMenuItem(film);
+        const kinetic=new PopupMenu.PopupSwitchMenuItem('Kinetic type',this.settings.kinetic);
+        menu.addMenuItem(kinetic);
         const traditional=[];
-        film.connect('toggled',(_item,enabled)=>{
-            this.settings.film=enabled;
+        kinetic.connect('toggled',(_item,enabled)=>{
+            this.settings.kinetic=enabled;
             for (const sub of traditional) sub.visible=!enabled;
-            this._changed('film');
+            this._changed('kinetic');
         });
         choice('player','Player',['Auto','Lyra','YouTube Music','Any MPRIS']);
         choice('camera','Camera',['Auto','Follow','Stream','Subtle','Off']);

@@ -29,8 +29,23 @@ with open(sys.argv[1]) as f:
         raise SystemExit("This installation belongs to another extension.")
 CHECK
 fi
+# Remove only unmodified, superseded v1.1 modules during upgrades.
+if [[ "${1:-}" == "--update" ]]; then
+    /usr/bin/python3 -B - "$dest" <<'CLEAN'
+from pathlib import Path
+from hashlib import sha256
+import sys
+for name, expected in {
+    "film.js": "93a961c23fa777692d03f978c16095ba3db6efa246dbd2dd7c3429b50b4817dc",
+    "story.js": "b8cfd991774bbc64d7626fd8ed798e0e835e9a40e3e1e79d3916f13bfb87ac26"
+}.items():
+    path=Path(sys.argv[1])/name
+    if not path.is_symlink() and path.is_file() and sha256(path.read_bytes()).hexdigest()==expected:
+        path.unlink()
+CLEAN
+fi
 install -d "$dest"
-install -m 644 "$id/"{art.py,cadence-symbolic.svg,extension.js,film.js,story.js,lyrics.py,metadata.json,player.py,stage.js} "$dest/"
+install -m 644 "$id/"{art.py,cadence-symbolic.svg,extension.js,kinetic.js,composition.js,lyrics.py,metadata.json,player.py,stage.js} "$dest/"
 /usr/bin/python3 -B - <<'PY'
 from gi.repository import Gio
 uuid='cadence@local.gnome'

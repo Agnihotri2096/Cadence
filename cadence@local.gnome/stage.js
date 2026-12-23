@@ -2,7 +2,7 @@
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import St from 'gi://St';
-import {Film} from './film.js';
+import {Kinetic} from './kinetic.js';
 
 export const layouts = ['Mixed','Editorial','Anthem','Float','Cascade','Marquee','Lean','Poem','Poster','Steps','Echo','Headliner','Cutout','Swell','Afterimage'];
 export const moves = ['Mixed','Lift','Slide','Spring','Slam','Spin','Fall','Glide','Expand','Flywheel','Fade','Pendulum','Ricochet','Tumble'];
@@ -97,16 +97,16 @@ export class Stage {
         const {w,h,u,opt,white}=this;
         const accent=this.accent=art?.accent ?? (opt.invert?'#5b3298':'#ffac89');
         rect(this.root,0,0,w,h,opt.invert?'#f5f1ef':'#100f19');
-        if (!opt.film && art && opt.background!=='Solid') {
+        if (!opt.kinetic && art && opt.background!=='Solid') {
             const drift=opt.background==='Album drift';
             this.bg=image(this.root,art.bg,drift?-.055*w:0,drift?-.055*h:0,
                 w*(drift?1.11:1),h*(drift?1.11:1));
             if (drift || opt.background==='Flow' || opt.audio)
                 this.light=image(this.root,art.glow,0,0,w,h);
         }
-        this.film=opt.film && track?.key?new Film(this.root,w,h,opt):null;
+        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt):null;
         this.canvas=group(this.root,0,0,w,h);
-        this.filmRow=null;
+        this.kineticRow=null;
         if (!track?.key) return;
         const x=.06*w,y=h-(opt.raise?123:74)*u;
         if (opt.showSong) {
@@ -236,7 +236,7 @@ export class Stage {
     frame(pos,rows,now,bass,kick) {
         const {w,h,u,opt,white,t}=this;
         if (!t?.key || !t.playing) {
-            if (this.film) this.film.root.hide();
+            if (this.kinetic) this.kinetic.root.hide();
             this.canvas.visible=opt.clock;
             if (!opt.clock) return;
             const date=new Date(), time=pad(date.getHours())+':'+pad(date.getMinutes());
@@ -276,16 +276,16 @@ export class Stage {
         }
         const i=lo-1;
         const title=i<0 || !rows[i][1] || sec-rows[i][0]>11;
-        if (this.film) {
+        if (this.kinetic) {
             this.canvas.hide();
-            this.film.root.show();
+            this.kinetic.root.show();
             const source=title?t:rows[i];
-            if (source!==this.filmRow) {
-                this.filmRow=source;
+            if (source!==this.kineticRow) {
+                this.kineticRow=source;
                 const seconds=title?2.3:Math.max(.25,(rows[i+1]?.[0]??(t.duration||sec+4))-source[0]);
-                this.filmWords=title?(opt.showSong?wordsFor([0,t.title,[]],seconds):[]):wordsFor(source,seconds);
+                this.kineticWords=title?(opt.showSong?wordsFor([0,t.title,[]],seconds):[]):wordsFor(source,seconds);
             }
-            this.film.frame(sec,rows,i,title,this.filmWords,now,bass,kick,t.key);
+            this.kinetic.frame(sec,rows,i,title,this.kineticWords,now,bass,kick,t.key);
             return;
         }
         if (title && !opt.showSong) {
