@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
-export HOME="$fixture" XDG_CACHE_HOME="$fixture/cache" XDG_DATA_HOME="$fixture/data" CADENCE_TEST_FIXTURE=1
+export HOME="$fixture" XDG_CACHE_HOME="$fixture/cache" XDG_DATA_HOME="$fixture/data" VERSEGLIDE_TEST_FIXTURE=1
 mkdir -p "$fixture/.local/bin"
 cat > "$fixture/.local/bin/lyra-cli" <<'CLI'
 #!/bin/sh

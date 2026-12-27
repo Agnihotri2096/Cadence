@@ -1,16 +1,16 @@
-# Cadence
+# Verseglide
 
-**Turn your GNOME wallpaper into a lyric video.** Cadence follows your music, animates words in time and builds a colour palette from the album cover. Pause the music and your usual desktop returns.
+**Turn your GNOME wallpaper into a lyric video.** Verseglide follows your music, animates words in time and builds a colour palette from the album cover. Pause the music and your usual desktop returns.
 
-![A stack of lyrics with bright pink and yellow emphasis](media/kinetic.jpg)
+![A stack of lyrics with bright pink and yellow emphasis](media/verseglide.png)
 
-[Watch Kinetic type](media/kinetic.mp4) · [Classic typography demo](media/cadence.mp4) · [Download a release](https://github.com/Agnihotri2096/Cadence/releases/latest)
+[Watch Kinetic type](media/kinetic.mp4) · [Classic typography demo](media/verseglide.mp4) · [Download a release](https://github.com/Agnihotri2096/Verseglide/releases/latest)
 
 ## Album colours in Kinetic type
 
-Cadence samples the cover locally and builds 12 combinations of background, text and accents. Dominant colours set the backdrop, while smaller vivid details can highlight a word. Cadence lightens or darkens the sampled colours for contrast. Monochrome covers stay monochrome.
+Verseglide samples the cover locally and builds 12 combinations of background, text and accents. Dominant colours set the backdrop, while smaller vivid details can highlight a word. Verseglide lightens or darkens the sampled colours for contrast. Monochrome covers stay monochrome.
 
-Songs on one album share the same colours in different orders. Seeking and replaying a track restore its colour sequence on all monitors. If artwork is unavailable, Cadence uses 16 built-in palettes in a track-specific order. You can hide the song card and still use the cover colours.
+Songs on one album share the same colours in different orders. Seeking and replaying a track restore its colour sequence on all monitors. If artwork is unavailable, Verseglide uses 16 built-in palettes in a track-specific order. You can hide the song card and still use the cover colours.
 
 ## Kinetic type
 
@@ -49,14 +49,14 @@ Tested with **GNOME Shell 51.2 on Wayland**. The extension targets GNOME 51. No 
 3. Install for your own account. Run the installer without sudo.
 
    ```sh
-   git clone https://github.com/Agnihotri2096/Cadence.git
-   cd Cadence
+   git clone https://github.com/Agnihotri2096/Verseglide.git
+   cd Verseglide
    ./install.sh
    ```
 
 4. Sign out of GNOME and back in once. Open the **waveform icon** in the panel. Start a song, minimize your windows, or switch on **Demo lyrics** for a silent test. Switch the demo off to follow your player again.
 
-For the installer, extract **Cadence.zip** and run `bash install.sh` from its folder. For the standalone GNOME package, use `gnome-extensions install ./cadence@local.gnome.shell-extension.zip` without extracting it. Choose one installation method. IBM Plex Sans is optional. If a font is missing, GNOME uses a fallback.
+For the installer, extract **Verseglide.zip** and run `bash install.sh` from its folder. For the standalone GNOME package, use `gnome-extensions install ./verseglide@agnihotri2096.github.io.shell-extension.zip` without extracting it. Choose one installation method. IBM Plex Sans is optional. If a font is missing, GNOME uses a fallback.
 
 ## Classic layouts
 
@@ -71,13 +71,13 @@ Turn off **Kinetic type** and choose **Layout → Mixed** for automatic changes 
 
 **Display → Word accents** controls the underline that follows the current word. Cutout uses the paper strips for emphasis. For a quieter desktop, choose **Camera → Subtle**.
 
-Cadence draws above the normal desktop background and behind your windows. It leaves your saved wallpaper intact. GNOME's overview and lock screen keep their own backgrounds. To restore the regular desktop, turn off Cadence in Extensions or run
+Verseglide draws above the normal desktop background and behind your windows. It leaves your saved wallpaper intact. GNOME's overview and lock screen keep their own backgrounds. To restore the regular desktop, turn off Verseglide in Extensions or run
 ```sh
-gnome-extensions disable cadence@local.gnome
+gnome-extensions disable verseglide@agnihotri2096.github.io
 ```
 To turn it back on after GNOME has discovered it, run
 ```sh
-gnome-extensions enable cadence@local.gnome
+gnome-extensions enable verseglide@agnihotri2096.github.io
 ```
 
 ## Sleep when idle
@@ -86,11 +86,11 @@ The waveform menu has **Display → Sleep when idle** enabled by default. Your o
 
 ## Music sources
 
-- **Lyra** reports its position and track ID through MPRIS. Cadence asks the installed `lyra-cli` for synchronized Apple Music lyrics, including word timings when available. No separate Apple login is needed.
+- **Lyra** reports its position and track ID through MPRIS. Verseglide asks the installed `lyra-cli` for synchronized Apple Music lyrics, including word timings when available. No separate Apple login is needed.
 - **YouTube Music** can run in a browser or a desktop client. Auto recognizes the music.youtube.com URL and common dedicated clients. Regular YouTube links are excluded. When a browser hides its URL, Auto and YouTube Music skip it because the source cannot be verified. **Any MPRIS** also accepts unidentified media and can include private videos. Keep Auto for music-only playback.
 - Auto follows the most recently started recognized player. Select Lyra or YouTube Music to keep the wallpaper on one source.
-- The panel shows **Word sync** when timestamps for individual words are available. **Line sync** means Cadence estimates word spacing from the line duration. The song title fills instrumental gaps and songs without matching synced lyrics. Repeats and gaps guide the section and camera choices.
-- **Lyric timing** moves a song earlier or later in 0.2-second steps. Reset or reload from that same menu. A local file takes priority over all services. Save a UTF-8 file at `~/.local/share/cadence/lyrics/Artist - Title.lrc` using the exact player metadata, replacing slashes in the filename with underscores. Select **Reload lyrics**. Both standard and enhanced LRC work.
+- The panel shows **Word sync** when timestamps for individual words are available. **Line sync** means Verseglide estimates word spacing from the line duration. The song title fills instrumental gaps and songs without matching synced lyrics. Repeats and gaps guide the section and camera choices.
+- **Lyric timing** moves a song earlier or later in 0.2-second steps. Reset or reload from that same menu. A local file takes priority over all services. Save a UTF-8 file at `~/.local/share/verseglide/lyrics/Artist - Title.lrc` using the exact player metadata, replacing slashes in the filename with underscores. Select **Reload lyrics**. Both standard and enhanced LRC work.
 
 ## Appearance and performance
 
@@ -104,22 +104,27 @@ In classic mode, start with **Auto** camera, **Mixed** layout and transition, **
 
 **Lyrics → Auto** tries local LRC files first, then Lyra when available. For a specific service, select **LRCLIB** or **NetEase**. These choices still prioritize local files and use separate caches. **Local only** skips all lyric services, including Lyra. Artwork may still load over HTTPS.
 
-In Auto, when local or Lyra lyrics are unavailable, Cadence sends the artist and title to [LRCLIB](https://lrclib.net/docs), then to NetEase if needed. Availability varies by region and track. Artwork loads from the local file or HTTPS URL published by the player. Public lyric results are reused for up to 30 days. Artwork and public lyric files are under `~/.cache/cadence`. Settings and per-song offsets live in `~/.config/cadence/settings.json`. Cadence does not write the Lyra CLI lyric response to disk.
+In Auto, when local or Lyra lyrics are unavailable, Verseglide sends the artist and title to [LRCLIB](https://lrclib.net/docs), then to NetEase if needed. Availability varies by region and track. Artwork loads from the local file or HTTPS URL published by the player. Public lyric results are reused for up to 30 days. Artwork and public lyric files are under `~/.cache/verseglide`. Settings and per-song offsets live in `~/.config/verseglide/settings.json`. Verseglide does not write the Lyra CLI lyric response to disk.
 
-If the waveform is missing after login, check Extensions and run `gnome-extensions info cadence@local.gnome`. If no player appears, check `playerctl -l` and your browser's media integration. If the browser omits its position, the clock starts when Cadence detects the song and seeks may be inaccurate. To see extension errors, run `journalctl --user -b -g 'Cadence|cadence@local.gnome'`.
+If the waveform is missing after login, check Extensions and run `gnome-extensions info verseglide@agnihotri2096.github.io`. If no player appears, check `playerctl -l` and your browser's media integration. If the browser omits its position, the clock starts when Verseglide detects the song and seeks may be inaccurate. To see extension errors, run `journalctl --user -b -g 'Verseglide|verseglide@agnihotri2096.github.io'`.
 
 ## Update or remove
 
-For a Git installation, open the Cadence checkout and run
+**Upgrading from Cadence** — Run `bash install.sh --update` to switch from the old extension ID to Verseglide. The installer disables the old instance and leaves its files in place. If you install the standalone extension ZIP instead, disable `cadence@local.gnome` yourself before enabling Verseglide.
+
+When no Verseglide settings exist, the extension imports your existing settings and timing offsets from `~/.config/cadence/settings.json`. Local lyrics in `~/.local/share/cadence/lyrics` still work. Files in the Verseglide lyrics folder take priority.
+
+
+For a Git installation, open the Verseglide checkout and run
 
 ```sh
 git pull --ff-only
 ./install.sh --update
 ```
 
-For a ZIP installation, extract the new release and run `bash install.sh --update` from that folder. This replaces Cadence code files, enables the extension and keeps your settings and lyric offsets. Back up any edits you made to the installed source first. Sign out of GNOME and back in once so the new modules load.
+For a ZIP installation, extract the new release and run `bash install.sh --update` from that folder. This replaces Verseglide code files, enables the extension and keeps your settings and lyric offsets. Back up any edits you made to the installed source first. Sign out of GNOME and back in once so the new modules load.
 
-To remove Cadence, run `gnome-extensions uninstall cadence@local.gnome`. Settings and cached files stay in your account.
+To remove Verseglide, run `gnome-extensions uninstall verseglide@agnihotri2096.github.io`. Settings and cached files stay in your account.
 
 ## Development
 
@@ -127,4 +132,4 @@ Run `gjs -m test-composition.js` for layout and palette checks and `bash test-wo
 
 ## License
 
-Cadence is free software under the [GNU General Public License](LICENSE), version 3 or any later version (GPL-3.0-or-later). The demo uses original lines. Third-party lyrics and album artwork are fetched at runtime and are not bundled with the project.
+Verseglide is free software under the [GNU General Public License](LICENSE), version 3 or any later version (GPL-3.0-or-later). The demo uses original lines. Third-party lyrics and album artwork are fetched at runtime and are not bundled with the project.

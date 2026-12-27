@@ -6,9 +6,9 @@ import Soup from 'gi://Soup?version=3.0';
 
 export const now=()=>GLib.get_monotonic_time()/1e6;
 export const digest=s=>GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256,s,-1).slice(0,32);
-export const cache=GLib.build_filenamev([GLib.get_user_cache_dir(),'cadence']);
+export const cache=GLib.build_filenamev([GLib.get_user_cache_dir(),'verseglide']);
 export const text=bytes=>new TextDecoder().decode(bytes);
-export const session=new Soup.Session({timeout:6,user_agent:'CadenceGNOME/1.4 (Linux desktop lyrics)'});
+export const session=new Soup.Session({timeout:6,user_agent:'VerseglideGNOME/1.5 (Linux desktop lyrics)'});
 export const flags=Gio.SubprocessFlags.STDOUT_PIPE|Gio.SubprocessFlags.STDERR_SILENCE;
 export const children=new Set();
 export function spawn(args) {

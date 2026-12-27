@@ -75,7 +75,7 @@ export function run(finish) {
     async function poll() {
         busy=true;
         try {
-            let t=opt.demo?{key:'demo',player:'Cadence',title:'Afterglow',artist:'Cadence • Motion study',
+            let t=opt.demo?{key:'demo',player:'Verseglide',title:'Afterglow',artist:'Verseglide • Motion study',
                 duration:32,pos:(now()-started)%32,stamp:now(),playing:true,rate:1,art:''}:await players.current(opt.player);
             if(closed) return;
             if(!t || (opt.sleepIdle && !t.playing))
@@ -98,7 +98,7 @@ export function run(finish) {
             }
             sound();
         } catch (error) {
-            console.warn('Cadence player poll failed',error.message);
+            console.warn('Verseglide player poll failed',error.message);
         } finally {
             busy=false;
             schedule(wake?0:opt.sleepIdle && state && !state.playing?15000:active?550:2000);

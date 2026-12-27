@@ -129,7 +129,7 @@ export class Pulse {
             if(!this.proc) {
                 this.sink=sink;
                 this.proc=spawn(['parec','--device='+sink+'.monitor','--raw','--channels=1','--rate=8000',
-                    '--format=s16le','--latency-msec=45','--client-name=Cadence']);
+                    '--format=s16le','--latency-msec=45','--client-name=Verseglide']);
                 this.last=now();
                 this.listen(this.proc);
             }

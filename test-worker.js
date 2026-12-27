@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Gio from 'gi://Gio';
-import {trackOf,lowBand} from './cadence@local.gnome/media.js';
-import {parse,lyricsfile,score,lrclib,netease,lookup} from './cadence@local.gnome/lyrics.js';
-import {themes,luminance} from './cadence@local.gnome/art.js';
+import {trackOf,lowBand} from './verseglide@agnihotri2096.github.io/media.js';
+import {parse,lyricsfile,score,lrclib,netease,lookup} from './verseglide@agnihotri2096.github.io/lyrics.js';
+import {themes,luminance} from './verseglide@agnihotri2096.github.io/art.js';
 import GLib from 'gi://GLib';
 const check=(s,ok)=>{if(!ok)throw Error(s);print('PASS',s);};
-const m={'xesam:title':'Afterglow (Official Audio)','xesam:artist':['Cadence - Topic'],'xesam:url':'https://music.youtube.com/watch?v=demo','mpris:length':180000000};
+const m={'xesam:title':'Afterglow (Official Audio)','xesam:artist':['Verseglide - Topic'],'xesam:url':'https://music.youtube.com/watch?v=demo','mpris:length':180000000};
 const props={Metadata:m,PlaybackStatus:'Playing',Position:14320000};
 const t=trackOf('chromium.instance2',props,'Auto');
-check('YouTube Music',t.artist==='Cadence' && t.pos===14.32 && t.duration===180);
-check('Matching',score(t,'Afterglow','Cadence',181)>0 && score(t,'Afterglow','Cadence',202)<0 && score(t,'Afterglow','Unrelated',180)<0);
+check('YouTube Music',t.artist==='Verseglide' && t.pos===14.32 && t.duration===180);
+check('Matching',score(t,'Afterglow','Verseglide',181)>0 && score(t,'Afterglow','Verseglide',202)<0 && score(t,'Afterglow','Unrelated',180)<0);
 for(const host of ['www.youtube.com','m.youtube.com','youtu.be','youtube.com','www.youtube-nocookie.com']){
  m['xesam:url']='https://'+host+'/watch?v=test';
  check(host,['Auto','YouTube Music','Any MPRIS'].every(mode=>!trackOf('chromium',props,mode)));
@@ -21,8 +21,8 @@ check('Lyra id',lyra.lyra_id==='123456');
 const rows=parse('[offset:+50]\n[00:06.000][00:09.50]Once more\n[00:01.00]<00:01.0>Wake <00:01.7>up');
 check('LRC',rows.map(r=>r[0]).join()==='0.95,5.95,9.45' && rows[0][2][1][0]===1.65 && rows[2][3]==='chorus');
 const fixture='[00:03.00]Sundown\n[00:08.00]Sunrise';
-check('LRCLIB',(await lrclib(t,null,async()=>[{trackName:'Afterglow',artistName:'Cadence',duration:180,syncedLyrics:fixture}])).length===2);
-const songs={result:{songs:[{name:'Afterglow',id:1,duration:180000,artists:[{name:'Cadence'}]}]}};
+check('LRCLIB',(await lrclib(t,null,async()=>[{trackName:'Afterglow',artistName:'Verseglide',duration:180,syncedLyrics:fixture}])).length===2);
+const songs={result:{songs:[{name:'Afterglow',id:1,duration:180000,artists:[{name:'Verseglide'}]}]}};
 check('NetEase',(await netease(t,null,async url=>url.includes('search')?songs:{lrc:{lyric:fixture}})).length===2);
 const yaml=`lines:
   - start_ms: 1000
@@ -37,7 +37,7 @@ const yaml=`lines:
 check('YAML',lyricsfile(yaml)[0][2][1][0]===1.55);
 const token=new Gio.Cancellable();
 check('Local only',(await lookup(lyra,'Local only',false,token)).source==='No local LRC');
-if(!GLib.getenv('CADENCE_TEST_FIXTURE')) throw Error('Run bash test-worker.sh with isolated test data');
+if(!GLib.getenv('VERSEGLIDE_TEST_FIXTURE')) throw Error('Run bash test-worker.sh with isolated test data');
 const result=await lookup(lyra,'Auto',false,token);
 check('Lyra CLI',result.source==='Apple Music' && result.rows[0][2][1][0]===1.55);
 for(const rgb of [[0,0,0],[255,255,255],[255,0,0],[18,52,120],[187,136,136]]) {

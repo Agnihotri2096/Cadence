@@ -157,10 +157,13 @@ export async function netease(t,cancel,request=get) {
 export async function lookup(t,mode,force,cancel) {
     const name=(t.artist+' - '+t.title).replaceAll('/','_');
     const file=(new TextEncoder().encode(name).length<=240?name:t.key)+'.lrc';
-    try {
-        const rows=parse(text(await local(GLib.get_user_data_dir()+'/cadence/lyrics/'+file,500000)));
-        if(rows.length) return {rows,source:'Local LRC'};
-    } catch (_) {}
+    for(const app of ['verseglide','cadence']) {
+        try {
+            const path=GLib.build_filenamev([GLib.get_user_data_dir(),app,'lyrics',file]);
+            const rows=parse(text(await local(path,500000)));
+            if(rows.length) return {rows,source:'Local LRC'};
+        } catch (_) {}
+    }
     if(mode==='Local only') return {rows:[],source:'No local LRC'};
     if(mode==='Auto' && /^\d{1,24}$/.test(t.lyra_id)) {
         try {

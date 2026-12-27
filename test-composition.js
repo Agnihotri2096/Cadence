@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import {compose,cues,trackThemes} from './cadence@local.gnome/composition.js';
+import {compose,cues,trackThemes} from './verseglide@agnihotri2096.github.io/composition.js';
 function check(condition,message) {
     if(!condition) throw new Error(message);
 }

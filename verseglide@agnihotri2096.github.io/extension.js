@@ -14,27 +14,35 @@ const now=()=>GLib.get_monotonic_time()/1e6;
 const defaults={preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
     chorusGlow:true,carry:false,clock24:true,clockFallback:false,kinetic:true,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
     accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
-const file=()=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'cadence','settings.json']));
+const file=(app='verseglide')=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),app,'settings.json']));
 
-export default class Cadence extends Extension {
+export default class Verseglide extends Extension {
     enable() {
         this._enabled=true;
         this._views=[];
         const pending=this._pending=new Gio.Cancellable();
-        file().load_contents_async(pending,(target,result)=>{
+        const load=legacy=>file(legacy?'cadence':'verseglide').load_contents_async(pending,(target,result)=>{
             let saved={};
             try {
                 const [,bytes]=target.load_contents_finish(result);
                 const data=JSON.parse(new TextDecoder().decode(bytes));
                 if(data && typeof data==='object' && !Array.isArray(data)) saved=data;
             } catch (error) {
-                if (!pending.is_cancelled() && !error.matches?.(Gio.IOErrorEnum,Gio.IOErrorEnum.NOT_FOUND))
-                    console.warn('Cadence could not load settings',error.message);
+                if (pending.is_cancelled()) return;
+                const missing=error.matches?.(Gio.IOErrorEnum,Gio.IOErrorEnum.NOT_FOUND);
+                if (missing && !legacy) {
+                    load(true);
+                    return;
+                }
+                if (!missing)
+                    console.warn('Verseglide could not load settings',error.message);
             }
             if (pending.is_cancelled() || this._pending!==pending) return;
             this._pending=null;
             this._initialize(saved);
+            if (legacy && Object.keys(saved).length) this._save();
         });
+        load(false);
     }
     _initialize(saved) {
         delete saved.film;
@@ -61,7 +69,7 @@ export default class Cadence extends Extension {
             this._queuedSettings=null;
             target.replace_contents_bytes_async(bytes,null,false,Gio.FileCreateFlags.PRIVATE,null,(f,result)=>{
                 try {f.replace_contents_finish(result);}
-                catch(e) {console.warn('Cadence could not save settings',e.message);}
+                catch(e) {console.warn('Verseglide could not save settings',e.message);}
                 if(this._queuedSettings) write();
                 else this._saving=false;
             });
@@ -71,7 +79,7 @@ export default class Cadence extends Extension {
             catch(e) {
                 if(!e.matches(Gio.IOErrorEnum,Gio.IOErrorEnum.EXISTS)) {
                     this._saving=false;
-                    console.warn('Cadence could not create its settings directory',e.message);
+                    console.warn('Verseglide could not create its settings directory',e.message);
                     return;
                 }
             }
@@ -79,11 +87,11 @@ export default class Cadence extends Extension {
         });
     }
     _panel() {
-        this._button=new PanelMenu.Button(0,'Cadence');
-        this._button.add_child(new St.Icon({gicon:Gio.icon_new_for_string(this.path+'/cadence-symbolic.svg'),style_class:'system-status-icon'}));
+        this._button=new PanelMenu.Button(0,'Verseglide');
+        this._button.add_child(new St.Icon({gicon:Gio.icon_new_for_string(this.path+'/verseglide-symbolic.svg'),style_class:'system-status-icon'}));
         Main.panel.addToStatusArea(this.uuid,this._button);
         const menu=this._button.menu;
-        this._status=new PopupMenu.PopupMenuItem('Cadence',{reactive:false});
+        this._status=new PopupMenu.PopupMenuItem('Verseglide',{reactive:false});
         menu.addMenuItem(this._status);
         this._detail=new PopupMenu.PopupMenuItem('Waiting for music',{reactive:false});
         menu.addMenuItem(this._detail);
@@ -160,7 +168,7 @@ export default class Cadence extends Extension {
     }
     _statusText() {
         const t=this._track;
-        this._status.label.text=t?.key?(t.player+'   ·   '+t.title.slice(0,28)):'Cadence';
+        this._status.label.text=t?.key?(t.player+'   ·   '+t.title.slice(0,28)):'Verseglide';
         this._detail.label.text=t?.key && !t.playing?'Paused':this._source;
         const offset=this.settings.offsets[t?.key]??0;
         this._timing.label.text='Lyric timing   ·   '+(offset?Math.abs(offset/1000)+' s '+(offset>0?'earlier':'later'):'On time');
@@ -209,7 +217,7 @@ export default class Cadence extends Extension {
             try {
                 [str]=obj.read_line_finish_utf8(res);
                 if (str!==null) this._receive(JSON.parse(str));
-            } catch (e) { console.error('Cadence worker',e); }
+            } catch (e) { console.error('Verseglide worker',e); }
             if (str!=null) read();
             else {
                 this._track=null; this._checkVisibility();
