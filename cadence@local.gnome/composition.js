@@ -13,6 +13,7 @@ export function cues(rows) {
 
 // Pack measured ink rectangles, independently scaling rows to a common edge.
 export function compose(metrics,style) {
+    if(style>=4 && metrics.length>1 && metrics.length<=8) return path(metrics,style);
     const items=metrics.map(([w,h],index)=>({index,ratio:w/h}));
     const side=style===1 && items.length>=3 ? items.shift() : null;
     const rows=[];
@@ -65,4 +66,44 @@ export function trackThemes(themes,key) {
         [result[n],result[j]]=[result[j],result[n]];
     }
     return result;
+}
+
+// Alternate geometry uses measured ink, so the same paths work across scripts.
+export const compositions=['Stack','Spine','Headline','Echo','Wave','Steps','Crescendo','Diamond','Pillars'];
+export const entrances=['Rise','Drop','Split','Slam','Orbit','Stretch','Rubber','Fade'];
+export const strength={Minimal:0,Calm:.4,Balanced:1,Hype:1.25,Chaos:1.55};
+
+function path(metrics,style) {
+    const count=metrics.length;
+    const items=[];
+    let cursor=0;
+    for (const [index,[width,height]] of metrics.entries()) {
+        const t=count===1?.5:index/(count-1);
+        const ratio=width/height;
+        const size=style===6?.42+.58*t:style===7?1-.48*Math.abs(2*t-1):1;
+        const h=Math.min(220,850/ratio)*size,w=h*ratio;
+        let x=0,y=0,angle=0;
+        if(style===4) {
+            x=cursor+w/2;
+            y=105*Math.sin(t*2*Math.PI);
+            cursor+=w+46;
+        } else if(style===8) {
+            x=cursor+h/2;
+            y=0;angle=-90;
+            cursor+=h+32;
+        } else {
+            x=style===5?t*540+w/2:0;
+            y=cursor+h/2;
+            cursor+=h+28;
+        }
+        items.push({index,w,h,x,y,angle});
+    }
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(const o of items) {
+        const dx=(o.angle?o.h:o.w)/2,dy=(o.angle?o.w:o.h)/2;
+        left=Math.min(left,o.x-dx);right=Math.max(right,o.x+dx);
+        top=Math.min(top,o.y-dy);bottom=Math.max(bottom,o.y+dy);
+    }
+    for(const o of items) {o.x-=left;o.y-=top;}
+    return {width:right-left,height:bottom-top,items};
 }

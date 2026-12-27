@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {compositions,entrances} from './composition.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -9,7 +10,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Stage,layouts,moves} from './stage.js';
 
 const now=()=>GLib.get_monotonic_time()/1e6;
-const defaults={kinetic:true,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
+const defaults={preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
+    chorusGlow:true,carry:false,clock24:true,clockFallback:false,kinetic:true,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
     accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
 const file=()=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'cadence','settings.json']));
 
@@ -71,6 +73,10 @@ export default class Cadence extends Extension {
                 traditional.push(sub);
                 sub.visible=!this.settings.kinetic;
             }
+            if (['preset','poster','arrival'].includes(key)) {
+                posters.push(sub);
+                sub.visible=this.settings.kinetic;
+            }
             const buttons=[];
             for (const value of options) {
                 const b=sub.menu.addAction(String(value),()=>{
@@ -85,14 +91,19 @@ export default class Cadence extends Extension {
         };
         const kinetic=new PopupMenu.PopupSwitchMenuItem('Kinetic type',this.settings.kinetic);
         menu.addMenuItem(kinetic);
-        const traditional=[];
+        const traditional=[],posters=[];
         kinetic.connect('toggled',(_item,enabled)=>{
             this.settings.kinetic=enabled;
+            for (const sub of posters) sub.visible=enabled;
             for (const sub of traditional) sub.visible=!enabled;
             this._changed('kinetic');
         });
         choice('player','Player',['Auto','Lyra','YouTube Music','Any MPRIS']);
         choice('camera','Camera',['Auto','Follow','Stream','Subtle','Off']);
+        choice('preset','Motion',['Minimal','Calm','Balanced','Hype','Chaos']);
+        choice('poster','Composition',['Auto',...compositions]);
+        choice('arrival','Word entrance',['Mixed',...entrances]);
+        choice('provider','Lyrics',['Auto','LRCLIB','NetEase','Local only']);
         choice('layout','Layout',layouts);
         choice('move','Transition',moves);
         choice('background','Background',['Album drift','Blurred art','Flow','Gradient','Solid']);
@@ -100,6 +111,8 @@ export default class Cadence extends Extension {
         const more=new PopupMenu.PopupSubMenuMenuItem('Display');
         menu.addMenuItem(more);
         for (const [key,label] of [['accents','Word accents'],['showSong','Show song info'],['showPlayback','Show playback progress'],
+            ['chorusGlow','Kinetic chorus glow'],['carry','Keep previous kinetic line'],
+            ['clock24','24-hour clock'],['clockFallback','Clock without synced lyrics'],
             ['primary','Primary display only'],['raise','Raise song info'],['invert','Invert palette'],
             ['sleepIdle','Sleep when idle'],['clock','Idle clock'],['audio','React to output audio'],['demo','Demo lyrics']]) {
             const b=new PopupMenu.PopupSwitchMenuItem(label,this.settings[key]);
@@ -107,7 +120,7 @@ export default class Cadence extends Extension {
                 this.settings[key]=value;
                 this._changed(key);
             });
-            (['sleepIdle','audio','demo'].includes(key)?menu:more.menu).addMenuItem(b);
+            (['demo'].includes(key)?menu:more.menu).addMenuItem(b);
         }
     }
     _statusText() {
@@ -120,7 +133,7 @@ export default class Cadence extends Extension {
     }
     _changed(key) {
         this._save();
-        if (['demo','player','background','audio','invert','sleepIdle'].includes(key)) this._start();
+        if (['provider','demo','player','background','audio','invert','sleepIdle'].includes(key)) this._start();
         this._rebuild();
         this._checkVisibility();
     }
@@ -151,9 +164,9 @@ export default class Cadence extends Extension {
     }
     _start() {
         this._stop();
-        const {demo,player,audio,background,invert,sleepIdle}=this.settings;
+        const {demo,player,audio,background,invert,sleepIdle,provider}=this.settings;
         const proc=Gio.Subprocess.new(['/usr/bin/python3','-B',this.path+'/player.py',
-            JSON.stringify({demo,player,audio,background,invert,sleepIdle})],
+            JSON.stringify({demo,player,audio,background,invert,sleepIdle,provider})],
         Gio.SubprocessFlags.STDIN_PIPE|Gio.SubprocessFlags.STDOUT_PIPE);
         this._process=proc;
         if (this._covered) this._command('hide');

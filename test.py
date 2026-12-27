@@ -38,6 +38,25 @@ class Palette(unittest.TestCase):
         self.assertEqual(themes,album_themes(pic))
 
 
+class Sources(unittest.TestCase):
+    def test_provider_isolation(self):
+        track=dict(key='track',title='Example',artist='Artist',lyra_id='1')
+        with TemporaryDirectory() as tmp, patch.object(lyrics,'LOCAL',Path(tmp)), \
+                patch.object(lyrics,'CACHE',Path(tmp)), patch.object(lyrics,'apple') as apple, \
+                patch.object(lyrics,'lrclib',return_value=[[0,'one']]) as lib, \
+                patch.object(lyrics,'netease',return_value=[[0,'two']]) as net:
+            self.assertEqual(lyrics.lookup(track,mode='Local only')['rows'],[])
+            lib.assert_not_called()
+            net.assert_not_called()
+            for mode in ['LRCLIB','NetEase','LRCLIB']:
+                self.assertEqual(lyrics.lookup(track,mode=mode)['source'],mode)
+            apple.assert_not_called()
+            lib.assert_called_once()
+            net.assert_called_once()
+            (Path(tmp)/'Artist - Example.lrc').write_text('[00:01.00]Example\n[00:03.00]Again')
+            self.assertEqual(lyrics.lookup(track,mode='NetEase')['source'],'Local LRC')
+
+
 class Media(unittest.TestCase):
     def setUp(self):
         self.m={'xesam:title':'Afterglow (Official Audio)','xesam:artist':['Cadence - Topic'],

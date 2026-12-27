@@ -106,7 +106,7 @@ export class Stage {
         }
         this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key):null;
         this.canvas=group(this.root,0,0,w,h);
-        this.kineticRow=null;
+        this.kineticRow=null;this.clockTime=null;
         if (!track?.key) return;
         const x=.06*w,y=h-(opt.raise?123:74)*u;
         if (opt.showSong) {
@@ -235,27 +235,34 @@ export class Stage {
     }
     frame(pos,rows,now,bass,kick) {
         const {w,h,u,opt,white,t}=this;
-        if (!t?.key || !t.playing) {
+        if (this.fill) {
+            this.fill.scale_x=clamp(pos/Math.max(.1,t.duration));
+            const value=duration(Math.max(0,pos));
+            if (this.elapsed.text!==value) this.elapsed.text=value;
+        }
+        if (!t?.key || !t.playing || (opt.clockFallback && !rows.length)) {
             if (this.kinetic) this.kinetic.root.hide();
-            this.canvas.visible=opt.clock;
-            if (!opt.clock) return;
-            const date=new Date(), time=pad(date.getHours())+':'+pad(date.getMinutes());
-            if (this.last!==time) {
+            this.canvas.visible=opt.clock || Boolean(t?.playing && opt.clockFallback);
+            if (!this.canvas.visible) return;
+            const date=new Date(), hour=date.getHours();
+            const time=(opt.clock24?pad(hour):String(hour%12||12))+':'+pad(date.getMinutes())+
+                (opt.clock24?'':hour<12?' AM':' PM');
+            if (this.clockTime!==time) {
                 this.canvas.destroy_all_children();
                 this.line=this.prev=null;
                 caption(this.canvas,time,w*.5,h*.465,176*u,white,'IBM Plex Sans SemiBold',.5,.78*w);
                 const day=date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
                 caption(this.canvas,day,w*.5,h*.465+113*u,26*u,this.accent,'IBM Plex Sans Medium',.5);
-                this.last=time;
+                this.clockTime=time;
             }
             if (this.light) this.light.opacity=40;
             this.bars.forEach(b=>b.scale_y=.12);
             return;
         }
-        if (this.fill) {
-            this.fill.scale_x=clamp(pos/Math.max(.1,t.duration));
-            const value=duration(Math.max(0,pos));
-            if (this.elapsed.text!==value) this.elapsed.text=value;
+        if (this.clockTime) {
+            this.clockTime=null;
+            this.canvas.destroy_all_children();
+            this.last=null;
         }
         if (this.light) {
             const flow=['Flow','Album drift'].includes(opt.background);

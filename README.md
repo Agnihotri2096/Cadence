@@ -14,7 +14,17 @@ Songs on one album share the same colours in different orders. Seeking and repla
 
 ## Kinetic type
 
-Words land in tight stacks, turn sideways and grow into the next phrase. The camera tracks the active word, then pulls back to show the complete line. Oversized type, neon glows and outline echoes alternate across four compositions.
+Words land in tight stacks, turn sideways and grow into the next phrase. The camera tracks the active word, then pulls back to show the complete line. Open the waveform menu and try **Motion → Hype**, **Composition → Wave** and **Word entrance → Orbit**. Set Composition back to Auto and Word entrance to Mixed for variety.
+
+| Kinetic control | What it changes |
+| --- | --- |
+| Motion | Minimal fades words in place. Calm, Balanced (default), Hype and Chaos progressively increase movement. |
+| Composition | Auto shuffles layouts per song. Lock Stack, Spine, Headline, Echo, Wave, Steps, Crescendo, Diamond or Pillars. Single words and lines over eight words use compact typesetting for the five new layouts. |
+| Word entrance | Choose Mixed, Rise, Drop, Split, Slam, Orbit, Stretch, Rubber or Fade. |
+| Display → Kinetic chorus glow | Adds moving light sampled from the palette on choruses and drops. Its intensity follows the output meter. |
+| Display → Keep previous kinetic line | Keeps the preceding line faintly above the new one during continuous playback with camera motion. |
+
+Auto camera follows verses, moves closer on choruses and drops, and eases off on bridges. Section detection uses lyric markers, repeats and gaps, so it can miss a chorus.
 
 **Kinetic type** is enabled by default and replaces the illustrated mode. Select **Demo lyrics** from the waveform menu for a silent preview. Switch the demo off to follow your music.
 
@@ -72,7 +82,7 @@ gnome-extensions enable cadence@local.gnome
 
 ## Sleep when idle
 
-The waveform menu has **Sleep when idle** enabled by default. Your own wallpaper returns when playback pauses, stops or the player closes. Animation timers and audio monitoring stop. A small listener waits for MPRIS changes, the same playback information used by GNOME media controls. It also checks every 15 seconds for missed signals. A paused media card alone does not wake the wallpaper. Switch sleep off to use the idle clock.
+The waveform menu has **Display → Sleep when idle** enabled by default. Your own wallpaper returns when playback pauses, stops or the player closes. Animation timers and audio monitoring stop. A small listener waits for MPRIS changes, the same playback information used by GNOME media controls. It also checks every 15 seconds for missed signals. A paused media card alone does not wake the wallpaper. Switch sleep off to use the idle clock. **Display → 24-hour clock** switches between 24-hour and 12-hour time. Enable **Clock without synced lyrics** to show the time during playback when no timed lines are loaded. The playback timer continues to advance.
 
 ## Music sources
 
@@ -92,7 +102,9 @@ In classic mode, start with **Auto** camera, **Mixed** layout and transition, **
 
 ## Data and troubleshooting
 
-When local or Lyra lyrics are unavailable, Cadence sends the artist and title to [LRCLIB](https://lrclib.net/docs), then to NetEase if needed. Availability varies by region and track. Artwork loads from the local file or HTTPS URL published by the player. Public lyric results are reused for up to 30 days. Artwork and public lyric files are under `~/.cache/cadence`. Settings and per-song offsets live in `~/.config/cadence/settings.json`. Cadence does not write the Lyra CLI lyric response to disk.
+**Lyrics → Auto** tries local LRC files first, then Lyra when available. For a specific service, select **LRCLIB** or **NetEase**. These choices still prioritize local files and use separate caches. **Local only** skips all lyric services, including Lyra. Artwork may still load over HTTPS.
+
+In Auto, when local or Lyra lyrics are unavailable, Cadence sends the artist and title to [LRCLIB](https://lrclib.net/docs), then to NetEase if needed. Availability varies by region and track. Artwork loads from the local file or HTTPS URL published by the player. Public lyric results are reused for up to 30 days. Artwork and public lyric files are under `~/.cache/cadence`. Settings and per-song offsets live in `~/.config/cadence/settings.json`. Cadence does not write the Lyra CLI lyric response to disk.
 
 If the waveform is missing after login, check Extensions and run `gnome-extensions info cadence@local.gnome`. If no player appears, check `playerctl -l` and your browser's media integration. If the browser omits its position, the clock starts when Cadence detects the song and seeks may be inaccurate. To see extension errors, run `journalctl --user -b -g 'Cadence|cadence@local.gnome'`.
 

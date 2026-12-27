@@ -186,26 +186,29 @@ def netease(track):
         if rows: return rows
     return []
 
-def lookup(track,force=False):
+def lookup(track,force=False,mode='Auto'):
     key = track['key']
     name = (track['artist']+' - '+track['title']).replace('/','_')
     local = LOCAL/(name+'.lrc' if len(name.encode())<=240 else key+'.lrc')
     if local.is_file():
         rows = parse(local.read_bytes()[:500000].decode('utf-8-sig',errors='replace'))
         if rows: return dict(rows=rows, source='Local LRC')
-    if track.get('lyra_id'):
+    if mode=='Local only': return dict(rows=[],source='No local LRC')
+    if mode=='Auto' and track.get('lyra_id'):
         try:
             rows=apple(track)
             if rows: return dict(rows=rows,source='Apple Music')
         except (ValueError,TypeError,AttributeError,KeyError,OSError,subprocess.SubprocessError):
             pass
-    path = CACHE/(key+'.json')
+    suffix = {'LRCLIB':'.lrclib','NetEase':'.netease'}.get(mode,'')
+    path = CACHE/(key+suffix+'.json')
     if not force and path.exists() and time.time()-path.stat().st_mtime<30*86400:
         try: return json.loads(path.read_text())
         except (ValueError,OSError): pass
     error = False
     if track['artist']:
         for source,provider in (('LRCLIB',lrclib),('NetEase',netease)):
+            if mode not in ('Auto',source): continue
             try:
                 rows = provider(track)
                 if rows:

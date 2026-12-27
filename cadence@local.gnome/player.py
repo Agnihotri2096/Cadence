@@ -175,7 +175,7 @@ def main():
         start('art',prepare,t.get('art',''),options.get('background','Album drift'),options.get('invert',False))
     def find(t,force=False):
         if demo: send(rows=DEMO,source="Demo")
-        else: start('lyrics',lookup,t,force)
+        else: start('lyrics',lookup,t,force,options.get('provider','Auto'))
     retry=art_retry=float('inf')
     failures=0
     try:

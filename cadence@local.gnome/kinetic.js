@@ -4,7 +4,7 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 import St from 'gi://St';
-import {compose,cues,trackThemes} from './composition.js';
+import {compose,cues,trackThemes,compositions,entrances,strength} from './composition.js';
 
 // Edge, centre, body, emphasis, secondary.
 const fallbackThemes=[
@@ -130,26 +130,40 @@ function makePoster(parent,ctx,words,style,theme,w,h,opt) {
     const fit=Math.min(w*.73/plan.width,h*(opt.raise?.51:.59)/plan.height);
     return {root,items,plan,fit,style};
 }
+function entrance(name,q,i) {
+    const side=i%2?1:-1;
+    switch(name) {
+    case 'Rise': return [0,155*q,0,1,1];
+    case 'Drop': return [0,-230*q,side*14*q,1,1];
+    case 'Split': return [side*360*q,0,0,1,1];
+    case 'Slam': return [0,0,0,1+1.4*q,1+1.4*q];
+    case 'Orbit': return [side*180*Math.sin(q*Math.PI),150*q,side*85*q,1,1];
+    case 'Stretch': return [0,0,0,1+q,1-.85*q];
+    case 'Rubber': return [0,0,0,1-.6*q,1+.6*q];
+    default: return [0,0,0,1,1];
+    }
+}
 function perform(block,time,age,w,h,opt,energy) {
     const {root,items,plan,fit,style}=block;
-    const still=opt.camera==='Off',quiet=opt.camera==='Subtle';
-    const motion=still||quiet?0:1;
-    const enter=still?0:1-ease(age/.48);
+    const still=opt.camera==='Off',quiet=block.camera==='Subtle';
+    const motion=still||quiet?0:strength[opt.preset]??1;
+    const enter=still?0:1-ease(age/block.duration);
     const pulse=opt.accents?energy*motion:0;
     let focus=0;
     for(const [i,o] of items.entries()){
         const {a,item,when,scale,echo}=o;
         const dt=time-when;
         if(i>0 && dt>-.06) focus=Math.max(focus,(i-1)+ease((dt+.06)/.36));
-        const p=still?1:clamp((dt+.07)/.32);
+        const p=still?1:clamp((dt+.07)/Math.min(.34,block.duration*.75));
         const q=1-ease(p);
-        const bump=Math.sin(p*Math.PI)*motion;
-        const k=scale*(1+.065*bump+q*motion*[.58,-.45,.25,-.64][style]);
+        const [dx,dy,spin,sx,sy]=entrance(block.arrival,q,i);
+        const bounce=block.arrival==='Rubber'?Math.sin(p*Math.PI*3)*(1-p)*.35:0;
+        const k=scale*(1+bounce*motion);
         a.opacity=Math.round(255*(1-q));
-        a.set_scale(k,k);
-        a.translation_x=q*motion*(i%2?1:-1)*135;
-        a.translation_y=q*motion*(style===1?-110:70);
-        a.rotation_angle_z=(item.angle??0)+motion*q*(item.angle?90:style===1?30:-10);
+        a.set_scale(k*(1+(sx-1)*Math.min(1,motion)),k*(1+(sy-1)*Math.min(1,motion)));
+        a.translation_x=dx*motion;
+        a.translation_y=dy*motion;
+        a.rotation_angle_z=(item.angle??0)+motion*spin;
         echo.forEach((ghost,j)=>{
             const dir=1;
             ghost.translation_y=dir*item.h*(j+1)*(1.05+.1*pulse)*ease(p);
@@ -159,10 +173,12 @@ function perform(block,time,age,w,h,opt,energy) {
     }
     const i=Math.floor(focus),f=focus-i;
     const a=items[i].item,b=items[Math.min(i+1,items.length-1)].item;
-    const follow=motion*(a.angle?.94:opt.camera==='Stream'?.72:.48)*(1-ease((time-items.at(-1).when)/.66));
+    const follow=Math.min(1,motion*(block.camera==='Stream'?.84:.48))*(1-ease((time-items.at(-1).when)/.66));
     const x=(a.x+(b.x-a.x)*f-plan.width/2)*follow;
     const y=(a.y+(b.y-a.y)*f-plan.height/2)*follow;
-    const angle=motion*([ -8,5,-4,8 ][style]+(a.angle??0)*-.75*(1-f)+enter*[27,-70,8,55][style]);
+    const tilt=(a.angle??0)*(1-f)+(b.angle??0)*f;
+    const angle=motion*([-8,5,-4,8][style%4]+enter*[27,-70,8,55][style%4])
+        -Math.min(1,motion)*tilt*.78*follow;
     const z=fit*(1+follow*.31+motion*enter*.55+pulse*.028);
     root.rotation_angle_z=angle;root.set_scale(z,z);
     const r=angle*Math.PI/180;
@@ -174,10 +190,13 @@ export class Kinetic {
     constructor(parent,w,h,opt,album,key) {
         const source=album?.length?album:fallbackThemes;
         this.themes=key==='demo'?source:trackThemes(source,key);
+        const ids=compositions.map((_,i)=>i);
+        this.order=key==='demo'?[0,4,5,6,1,7,8,3,2]:trackThemes(ids,key);
         this.w=w;this.h=h;this.opt=opt;
         this.ctx=PangoCairo.FontMap.get_default().create_context();
         this.root=group(parent,0,0,w,h);
         this.paper=group(this.root,0,0,w,h);
+        this.glow=group(this.root,0,0,w,h);
         this.type=group(this.root,0,0,w,h);
     }
     frame(sec,rows,i,title,words,now,bass,kick) {
@@ -186,6 +205,9 @@ export class Kinetic {
         }
         const {w,h,opt,themes}=this;
         const still=opt.camera==='Off';
+        const section=title?'intro':rows[i]?.[3];
+        const peak=['chorus','hook','refrain','drop'].includes(section);
+        const camera=opt.camera==='Auto'?(peak?'Stream':section==='bridge'?'Subtle':'Follow'):opt.camera;
         const fallback=title && !still?Math.floor(Math.max(0,sec-(rows[i]?.[0]??0))/8):0;
         const index=((this.cues[i]??0)+fallback)%themes.length;
         const key=title?'title'+index:i;
@@ -196,6 +218,23 @@ export class Kinetic {
             this.bg=backdrop(this.paper,w,h,palette,opt);
             this.palette=palette;
             this.colourAt=now;
+            this.glow.destroy_all_children();
+            if(opt.chorusGlow) {
+                const halo=layer(this.glow,w/2-160,h/2-90,320,180,c=>{
+                    const g=new Cairo.RadialGradient(160,90,0,160,90,89);
+                    g.addColorStopRGBA(0,...rgb(palette[3]),.85);
+                    g.addColorStopRGBA(1,...rgb(palette[4]),0);
+                    c.setSource(g);c.paint();
+                });
+                halo.set_scale(w/185,h/180);
+            }
+        }
+        const power=still||camera==='Subtle'?0:strength[opt.preset]??1;
+        const pulse=Math.min(1,bass*.6+kick*.6);
+        this.glow.opacity=peak && opt.chorusGlow?Math.round(power*(38+48*pulse)*ease((now-this.colourAt)/.55)):0;
+        if(this.glow.opacity) {
+            this.glow.translation_x=w*.31*Math.sin(sec*.77);
+            this.glow.translation_y=h*.23*Math.cos(sec*.63);
         }
         if(this.back){
             const p=still?1:clamp((now-this.colourAt)/.52);
@@ -206,25 +245,34 @@ export class Kinetic {
             this.previous?.root.destroy();
             this.previous=this.block;
             if(this.previous) this.previous.angle=this.previous.root.rotation_angle_z;
-            const style=title?0:Math.abs(i)%4;
+            const locked=compositions.indexOf(opt.poster);
+            const style=title?0:locked>=0?locked:this.order[i%this.order.length];
+            this.keep=opt.carry && !title && this.key===i-1 && power>0;
             this.block=words.length?makePoster(this.type,this.ctx,words,style,palette,w,h,opt):null;
+            if(this.block){
+                this.block.camera=camera;
+                this.block.duration=Math.max(.12,Math.min(.65-.17*power,((rows[i+1]?.[0]??sec+3)-sec)*.45));
+                this.block.arrival=entrances.includes(opt.arrival)?opt.arrival:
+                    peak?(i%2?'Slam':'Orbit'):entrances[(style+i*2)%entrances.length];
+            }
             this.key=key;this.changed=now;
         }
         const age=now-this.changed;
         if(this.previous){
             const old=this.previous;
             const p=still?1:ease(age/.57);
-            if(p===1){old.root.destroy();this.previous=null;}
+            if(p===1 && !this.keep){old.root.destroy();this.previous=null;}
             else {
-                old.root.opacity=Math.round(255*(1-p));
-                if(opt.camera!=='Subtle'){
-                    old.root.rotation_angle_z=old.angle-78*p;
-                    old.root.translation_x=-w*.55*p;
-                    old.root.translation_y=-h*.42*p;
-                    old.root.set_scale(old.fit*(1-.55*p),old.fit*(1-.55*p));
+                old.root.opacity=Math.round(255*(1-p)+(this.keep?40*p:0));
+                if(power){
+                    old.root.rotation_angle_z=this.keep?old.angle*(1-p):old.angle-65*p*power;
+                    old.root.translation_x=this.keep?0:-w*.55*p*power;
+                    old.root.translation_y=-h*.37*p;
+                    const z=old.fit*(1-.76*p);
+                    old.root.set_scale(z,z);
                 }
             }
         }
-        if(this.block)perform(this.block,title?age:sec-rows[i][0],age,w,h,opt,Math.min(1,bass*.6+kick*.6));
+        if(this.block)perform(this.block,title?age:sec-rows[i][0],age,w,h,opt,pulse);
     }
 }

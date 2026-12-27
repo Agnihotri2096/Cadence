@@ -3,7 +3,7 @@ import {compose,cues,trackThemes} from './cadence@local.gnome/composition.js';
 function check(condition,message) {
     if(!condition) throw new Error(message);
 }
-for(const style of [0,1,2,3]) for(const count of [1,2,3,6,12,70]) {
+for(const style of [0,1,2,3,4,5,6,7,8]) for(const count of [1,2,3,6,12,70]) {
     const input=Array.from({length:count},(_,i)=>[20+(i*113)%820,110]);
     const {width,height,items}=compose(input,style);
     check(items.length===count,'Missing words');
