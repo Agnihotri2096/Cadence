@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {launch} from './player.js';
 import {compositions,entrances} from './composition.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -17,20 +18,31 @@ const file=()=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_
 
 export default class Cadence extends Extension {
     enable() {
-        this.settings={...defaults,offsets:{}};
-        try {
-            const [,bytes]=file().load_contents(null);
-            const saved=JSON.parse(new TextDecoder().decode(bytes));
-            delete saved.film;
-            if (!('sleepIdle' in saved) && saved.player==='Any MPRIS') saved.player='Auto';
-            Object.assign(this.settings,saved);
-        } catch (_) {}
-        this.settings.demo=false;
         this._enabled=true;
+        this._views=[];
+        const pending=this._pending=new Gio.Cancellable();
+        file().load_contents_async(pending,(target,result)=>{
+            let saved={};
+            try {
+                const [,bytes]=target.load_contents_finish(result);
+                const data=JSON.parse(new TextDecoder().decode(bytes));
+                if(data && typeof data==='object' && !Array.isArray(data)) saved=data;
+            } catch (error) {
+                if (!pending.is_cancelled() && !error.matches?.(Gio.IOErrorEnum,Gio.IOErrorEnum.NOT_FOUND))
+                    console.warn('Cadence could not load settings',error.message);
+            }
+            if (pending.is_cancelled() || this._pending!==pending) return;
+            this._pending=null;
+            this._initialize(saved);
+        });
+    }
+    _initialize(saved) {
+        delete saved.film;
+        if (!('sleepIdle' in saved) && saved.player==='Any MPRIS') saved.player='Auto';
+        this.settings={...defaults,offsets:{},...saved,demo:false};
         this._track=null; this._rows=[]; this._art=null;
         this._bass=this._kick=this._soundTime=0;
         this._source='Waiting for music';
-        this._views=[];
         this._visibility=0;
         this._panel();
         this._rebuild();
@@ -40,8 +52,31 @@ export default class Cadence extends Extension {
     }
     _save() {
         const target=file();
-        GLib.mkdir_with_parents(target.get_parent().get_path(),0o700);
-        target.replace_contents(JSON.stringify({...this.settings,demo:false},null,2),null,false,Gio.FileCreateFlags.PRIVATE,null);
+        this._queuedSettings=JSON.stringify({...this.settings,demo:false},null,2);
+        if(this._saving) return;
+        this._saving=true;
+        // Serialize rapid menu changes so an older write cannot win.
+        const write=()=>{
+            const bytes=new GLib.Bytes(new TextEncoder().encode(this._queuedSettings));
+            this._queuedSettings=null;
+            target.replace_contents_bytes_async(bytes,null,false,Gio.FileCreateFlags.PRIVATE,null,(f,result)=>{
+                try {f.replace_contents_finish(result);}
+                catch(e) {console.warn('Cadence could not save settings',e.message);}
+                if(this._queuedSettings) write();
+                else this._saving=false;
+            });
+        };
+        target.get_parent().make_directory_async(GLib.PRIORITY_DEFAULT,null,(dir,result)=>{
+            try {dir.make_directory_finish(result);}
+            catch(e) {
+                if(!e.matches(Gio.IOErrorEnum,Gio.IOErrorEnum.EXISTS)) {
+                    this._saving=false;
+                    console.warn('Cadence could not create its settings directory',e.message);
+                    return;
+                }
+            }
+            write();
+        });
     }
     _panel() {
         this._button=new PanelMenu.Button(0,'Cadence');
@@ -164,10 +199,7 @@ export default class Cadence extends Extension {
     }
     _start() {
         this._stop();
-        const {demo,player,audio,background,invert,sleepIdle,provider}=this.settings;
-        const proc=Gio.Subprocess.new(['/usr/bin/python3','-B',this.path+'/player.py',
-            JSON.stringify({demo,player,audio,background,invert,sleepIdle,provider})],
-        Gio.SubprocessFlags.STDIN_PIPE|Gio.SubprocessFlags.STDOUT_PIPE);
+        const proc=launch(this.settings);
         this._process=proc;
         if (this._covered) this._command('hide');
         const input=new Gio.DataInputStream({base_stream:proc.get_stdout_pipe()});
@@ -177,7 +209,7 @@ export default class Cadence extends Extension {
             try {
                 [str]=obj.read_line_finish_utf8(res);
                 if (str!==null) this._receive(JSON.parse(str));
-            } catch (e) { console.error('Cadence bridge',e); }
+            } catch (e) { console.error('Cadence worker',e); }
             if (str!=null) read();
             else {
                 this._track=null; this._checkVisibility();
@@ -271,12 +303,30 @@ export default class Cadence extends Extension {
     }
     disable() {
         this._enabled=false;
+        this._pending?.cancel();
+        this._pending=null;
         this._stop();
-        for (const id of [this._timer,this._visibility]) if (id) GLib.Source.remove(id);
-        this._timer=0; this._ms=null; this._covered=null;
+        if (this._timer) GLib.Source.remove(this._timer);
+        if (this._visibility) GLib.Source.remove(this._visibility);
+        this._timer=0;
+        this._visibility=0;
+        this._ms=null;
+        this._covered=null;
         if (this._monitors) Main.layoutManager.disconnect(this._monitors);
-        this._views.forEach(s=>s.destroy()); this._views=[];
+        this._monitors=0;
+        this._views.forEach(s=>s.destroy());
+        this._views=[];
+        this._timing?.destroy();
+        this._timing=null;
+        this._detail?.destroy();
+        this._detail=null;
+        this._status?.destroy();
+        this._status=null;
         this._button?.destroy();
-        this._button=this._status=this._detail=this._timing=this._track=this._art=this._rows=null;
+        this._button=null;
+        this._track=null;
+        this._art=null;
+        this._rows=null;
+        this.settings=null;
     }
 }

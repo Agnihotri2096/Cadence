@@ -43,7 +43,7 @@ Tested with **GNOME Shell 51.2 on Wayland**. The extension targets GNOME 51. No 
 2. Install dependencies. The audio meter uses the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service.
 
    ```sh
-   sudo pacman -S --needed git python-gobject python-numpy python-pillow python-yaml libpulse noto-fonts ttf-liberation
+   sudo pacman -S --needed git gjs libsoup3 gdk-pixbuf2 libpulse noto-fonts ttf-liberation
    ```
 
 3. Install for your own account. Run the installer without sudo.
@@ -56,7 +56,7 @@ Tested with **GNOME Shell 51.2 on Wayland**. The extension targets GNOME 51. No 
 
 4. Sign out of GNOME and back in once. Open the **waveform icon** in the panel. Start a song, minimize your windows, or switch on **Demo lyrics** for a silent test. Switch the demo off to follow your player again.
 
-The release ZIP also contains the installer. Extract it and run `bash install.sh` from its folder. IBM Plex Sans is optional. If a font is missing, GNOME uses a fallback.
+For the installer, extract **Cadence.zip** and run `bash install.sh` from its folder. For the standalone GNOME package, use `gnome-extensions install ./cadence@local.gnome.shell-extension.zip` without extracting it. Choose one installation method. IBM Plex Sans is optional. If a font is missing, GNOME uses a fallback.
 
 ## Classic layouts
 
@@ -123,7 +123,7 @@ To remove Cadence, run `gnome-extensions uninstall cadence@local.gnome`. Setting
 
 ## Development
 
-Run `gjs -m test-composition.js` for layout and palette checks and `python3 -B test.py` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, classic animation in `stage.js`, kinetic typography in `kinetic.js` and `composition.js`, and a Python helper for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
+Run `gjs -m test-composition.js` for layout and palette checks and `bash test-worker.sh` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, classic animation in `stage.js`, kinetic typography in `kinetic.js` and `composition.js`, and a separate GJS worker for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
 
 ## License
 
