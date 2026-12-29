@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {Analyzer,rate} from './spectrum.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {command,digest,now,read,spawn} from './io.js';
@@ -33,7 +34,8 @@ export function trackOf(name,data,mode) {
     // Preserve pre-migration timing offset keys, including ties-to-even rounding.
     const rounded=duration%2===.5?Math.floor(duration):Math.round(duration);
     const key=digest([artist,title,rounded].join('\n'));
-    return {key,title,artist,duration,art:String(meta['mpris:artUrl']||'').slice(0,4096),
+    const genre=[meta['xesam:genre']??''].flat().join(' ').slice(0,160);
+    return {key,title,artist,genre,duration,art:String(meta['mpris:artUrl']||'').slice(0,4096),
         lyra_id:lyra?(meta['mpris:trackid']||'').split('/').at(-1):'',
         player:lyra?'Lyra':yt?'YouTube Music':name.split('.')[0],
         pos:(data.Position||0)/1e6,rate:data.Rate??1,stamp:now(),playing:data.PlaybackStatus==='Playing'};
@@ -85,31 +87,45 @@ export class Players {
     }
 }
 
-// Hann-windowed DFT for just the seven original low-frequency bins.
-export function lowBand(bytes) {
-    const data=new DataView(bytes.buffer,bytes.byteOffset+bytes.length-768,768);
-    const signal=new Float64Array(384);
-    for(let j=0;j<384;j++)
-        signal[j]=data.getInt16(2*j,true)/32768*(.5-.5*Math.cos(2*Math.PI*j/383));
-    let energy=0;
-    for(let bin=2;bin<=8;bin++) {
-        const step=bin*2*Math.PI/384;
-        let x=0,y=0;
-        for(let j=0;j<384;j++) {
-            x+=signal[j]*Math.cos(step*j);
-            y+=signal[j]*Math.sin(step*j);
-        }
-        energy+=x*x+y*y;
+// Full-band RMS catches voices and acoustic passages that have little bass.
+// A slowly decaying peak adapts to the output volume. Attack is faster than
+// release to follow crescendos without pulsing on every individual syllable.
+export class Intensity {
+    reset() {
+        this.peak=undefined;
+        this.value=undefined;
     }
-    return Math.sqrt(energy)/96;
+    sample(bytes,bass,kick) {
+        const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+        let sum=0;
+        for(let i=0;i<bytes.length;i+=2) sum+=(view.getInt16(i,true)/32768)**2;
+        const dt=bytes.length/(rate*2);
+        const db=10*Math.log10(1e-10+sum/(bytes.length/2));
+        return this.update(db,bass,kick,dt);
+    }
+    update(db,bass,kick,dt) {
+        this.peak=Math.max(-40,db,(this.peak??-20)-dt*1.4);
+        const absolute=Math.min(1,Math.max(0,(db+55)/43));
+        const relative=Math.max(0,1+(db-this.peak)/22);
+        const target=Math.min(1,.45*absolute+.35*relative+.14*bass+.12*kick);
+        const tau=target>this.value?.16:.76;
+        this.value=target+((this.value??target)-target)*Math.exp(-dt/tau);
+        return this.value;
+    }
 }
 export class Pulse {
     constructor(send) {
+        this.meter=new Intensity();
         this.send=send;
-        this.avg=.015;
+        this.analyzer=null;
         this.check=0;
     }
+    reset() {
+        this.analyzer=null;
+        this.meter.reset();
+    }
     stop() {
+        this.reset();
         this.enabled=false;
         this.proc?.force_exit();
         this.proc=null;
@@ -128,8 +144,8 @@ export class Pulse {
             if(this.proc && sink!==this.sink) {this.stop();this.enabled=true;}
             if(!this.proc) {
                 this.sink=sink;
-                this.proc=spawn(['parec','--device='+sink+'.monitor','--raw','--channels=1','--rate=8000',
-                    '--format=s16le','--latency-msec=45','--client-name=Verseglide']);
+                this.proc=spawn(['parec','--device='+sink+'.monitor','--raw','--channels=1','--rate='+rate,
+                    '--format=s16le','--latency-msec=24','--client-name=Verseglide']);
                 this.last=now();
                 this.listen(this.proc);
             }
@@ -148,13 +164,23 @@ export class Pulse {
                 this.last=now();
                 const data=new Uint8Array(rest.length+chunk.length);
                 data.set(rest);data.set(chunk,rest.length);
-                if(data.length<768) {rest=data;continue;}
                 const end=data.length-data.length%2;
-                const low=lowBand(data.subarray(0,end));
                 rest=data.slice(end);
-                this.avg=.94*this.avg+.06*low;
-                this.send({bass:Math.min(1,low/(.012+1.95*this.avg)),
-                    kick:Math.min(1,Math.max(0,(low-this.avg*1.22)/(.016+this.avg)))});
+                if(!this.analyzer || Math.abs(this.audioTime-this.last)>.4) {
+                    this.analyzer=new Analyzer();
+                    this.audioTime=this.last-end/(2*rate);
+                    this.sentAt=this.audioTime;
+                }
+                this.audioTime+=end/(2*rate);
+                this.audioTime+=.08*(this.last-this.audioTime);
+                let latest=null;
+                this.analyzer.feed(data.subarray(0,end),this.audioTime,event=>{latest=event;});
+                if(!latest) continue;
+                const {db,...features}=latest;
+                const dt=Math.max(.005,this.audioTime-this.sentAt);
+                this.sentAt=this.audioTime;
+                const intensity=this.meter.update(db,features.bass,features.kick,dt);
+                this.send({...features,intensity});
             }
         } catch (_) {
             // Retry when the default sink is replaced.

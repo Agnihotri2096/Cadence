@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Gio from 'gi://Gio';
-import {trackOf,lowBand} from './verseglide@agnihotri2096.github.io/media.js';
+import {trackOf,Intensity} from './verseglide@agnihotri2096.github.io/media.js';
 import {parse,lyricsfile,score,lrclib,netease,lookup} from './verseglide@agnihotri2096.github.io/lyrics.js';
 import {themes,luminance} from './verseglide@agnihotri2096.github.io/art.js';
 import GLib from 'gi://GLib';
@@ -50,6 +50,24 @@ const samples=new Uint8Array(768);
 const view=new DataView(samples.buffer);
 function energy(bin) {
  for(let i=0;i<384;i++) view.setInt16(i*2,Math.round(16384*Math.sin(i*2*Math.PI*bin/384)),true);
- return lowBand(samples);
+
 }
-check('Bass rejection and response',lowBand(samples)===0 && energy(4)>.55 && energy(36)<.001);
+
+const meter=new Intensity();
+samples.fill(0);
+check('Silent output',meter.sample(samples,0,0)===0);
+energy(36);
+const attack=meter.sample(samples,0,0);
+for(let i=0;i<20;i++) meter.sample(samples,0,0);
+const sustained=meter.value;
+check('Upper frequencies without bass',attack>0 && sustained>attack && sustained>.75);
+samples.fill(0);
+const release=meter.sample(samples,0,0);
+check('Smooth release',release<sustained && release>sustained*.9);
+meter.reset();
+check('Track change resets intensity',meter.sample(samples,0,0)===0);
+energy(4);
+meter.reset();
+const dry=meter.sample(samples,0,0);
+meter.reset();
+check('Bass and kick raise intensity',meter.sample(samples,1,1)>dry && meter.value<=1);

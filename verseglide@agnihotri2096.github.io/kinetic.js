@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {landing} from './sync.js';
 import Cairo from 'cairo';
-import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 import St from 'gi://St';
-import {compose,cues,trackThemes,compositions,entrances,strength} from './composition.js';
+import {compose,cues,trackThemes,compositions,entrances,strength,expression} from './composition.js';
 
 // Edge, centre, body, emphasis, secondary.
 const fallbackThemes=[
@@ -65,60 +65,25 @@ function backdrop(parent,w,h,theme,opt) {
     a.set_scale(w/480+.01,h/270+.01);
     return a;
 }
-function shape(ctx,word,i,style,last) {
+function shape(ctx,word,i,style,last,feel) {
     const font=Pango.FontDescription.from_string(
         (style===2 && last)?'Liberation Sans Bold Italic':
         (style===0 && !last)?'IBM Plex Sans Bold':
         (style===3 && i%2)?'Nimbus Sans Narrow Bold':'Noto Sans Black');
+    if(feel.weight) font.set_weight(Math.min(900,feel.weight+(last?100:0)));
     font.set_absolute_size(150*Pango.SCALE);
     const layout=Pango.Layout.new(ctx);
     layout.set_font_description(font);
+    if(feel.tracking) {
+        const attrs=new Pango.AttrList();
+        attrs.insert(Pango.attr_letter_spacing_new(Math.round(150*feel.tracking*Pango.SCALE)));
+        layout.set_attributes(attrs);
+    }
     layout.set_text(style===0&&!last?word:word.toUpperCase(),-1);
     const [box]=layout.get_pixel_extents();
     return {layout,x:box.x,y:box.y,w:Math.max(1,box.width),h:Math.max(1,box.height)};
 }
-// Reuse a single worker-normalized 512px PNG across monitors and lines.
-// The player-provided URL is never opened in GNOME Shell.
-export function coverSurface(art) {
-    if(!art?.cover) return null;
-    if(art.surface!==undefined) return art.surface;
-    try {
-        const [path]=GLib.filename_from_uri(art.cover);
-        art.surface=Cairo.ImageSurface.createFromPNG(path);
-    } catch (_) {art.surface=null;}
-    return art.surface;
-}
-
-// The caller provides the letter outlines. Crop to fill the ink bounds
-// without stretching the cover, keeping a palette-coloured rim for contrast.
-function fillLetters(c,surface,col,amount) {
-    const [x,y,right,bottom]=c.pathExtents();
-    const w=right-x,h=bottom-y;
-    if(w<=0 || h<=0) {c.fill();return;}
-    const zoom=Math.max(w/surface.getWidth(),h/surface.getHeight());
-    c.setLineJoin(Cairo.LineJoin.ROUND);
-    c.setSourceRGB(...col);
-    c.fillPreserve();
-    c.setLineWidth(Math.max(1,h*.033));
-    c.strokePreserve();
-    c.clip();
-    c.translate(x+w/2,y+h/2);
-    c.scale(zoom,zoom);
-    c.setSourceSurface(surface,-surface.getWidth()/2,-surface.getHeight()/2);
-    c.paintWithAlpha(amount);
-}
-export function classicInk(parent,label,surface,colour,strong) {
-    const layout=label.get_layout().copy();
-    const {width,height}=label;
-    const actor=layer(parent,0,0,width,height,c=>{
-        c.moveTo(0,0);
-        PangoCairo.layout_path(c,layout);
-        fillLetters(c,surface,rgb(colour.slice(1)),strong?.92:.54);
-    });
-    label.destroy();
-    return actor;
-}
-function glyph(parent,shape,colour,outline,glow,surface=null,strong=false) {
+function glyph(parent,shape,colour,outline,glow) {
     const {layout,x,y,w,h}=shape;
     const pad=24;
     const width=w+pad*2,height=h+pad*2;
@@ -138,7 +103,6 @@ function glyph(parent,shape,colour,outline,glow,surface=null,strong=false) {
         }
         c.setSourceRGB(...col);
         if(outline) {c.setLineWidth(2.3);c.stroke();}
-        else if(surface) fillLetters(c,surface,col,strong?.94:.55);
         else c.fill();
     });
     return {a,raster};
@@ -150,9 +114,9 @@ function placeGlyph(g,item,scale=1) {
     g.scale=scale/g.raster;
     a.set_scale(g.scale,g.scale);
 }
-function makePoster(parent,ctx,words,style,theme,w,h,opt,surface) {
-    const shapes=words.map(([,word],i)=>shape(ctx,word,i,style,i===words.length-1));
-    const plan=compose(shapes.map(o=>[o.w,o.h]),style);
+function makePoster(parent,ctx,words,style,theme,w,h,opt,feel) {
+    const shapes=words.map(([,word],i)=>shape(ctx,word,i,style,i===words.length-1,feel));
+    const plan=compose(shapes.map(o=>[o.w,o.h]),style,feel.gap);
     const root=group(parent,(w-plan.width)/2,(h-plan.height)/2,plan.width,plan.height);
     const items=plan.items.map((item,i)=>{
         const last=i===words.length-1;
@@ -166,12 +130,12 @@ function makePoster(parent,ctx,words,style,theme,w,h,opt,surface) {
             const copy=add(root,new Clutter.Clone({source:ghost.a}),ghost.a.x,ghost.a.y,ghost.a.width,ghost.a.height);
             copy.set_scale(ghost.scale,ghost.scale);echo.push(copy);
         }
-        const g=glyph(root,shapes[i],col,false,style===0||style===3,surface,last);
+        const g=glyph(root,shapes[i],col,false,style===0||style===3);
         placeGlyph(g,item,scale);
         return {...g,item,echo,when:words[i][0]};
     });
     const fit=Math.min(w*.73/plan.width,h*(opt.raise?.51:.59)/plan.height);
-    return {root,items,plan,fit,style};
+    return {root,items,plan,fit:fit*feel.size,style,feel};
 }
 function entrance(name,q,i) {
     const side=i%2?1:-1;
@@ -186,10 +150,13 @@ function entrance(name,q,i) {
     default: return [0,0,0,1,1];
     }
 }
-function perform(block,time,age,w,h,opt,energy) {
+function perform(block,time,age,w,h,opt,energy,level,cue) {
     const {root,items,plan,fit,style}=block;
     const still=opt.camera==='Off',quiet=block.camera==='Subtle';
-    const motion=still||quiet?0:strength[opt.preset]??1;
+    const live=expression(level);
+    const motion=still||quiet?0:(strength[opt.preset]??1)*live.motion*(1.18-.36*cue.vocal);
+    const rhythm=motion?1+cue.beat*.04-cue.lead*.055:1;
+    const swell=motion?1+.35*(live.size-block.feel.size):1;
     const enter=still?0:1-ease(age/block.duration);
     const pulse=opt.accents?energy*motion:0;
     let focus=0;
@@ -201,7 +168,9 @@ function perform(block,time,age,w,h,opt,energy) {
         const q=1-ease(p);
         const [dx,dy,spin,sx,sy]=entrance(block.arrival,q,i);
         const bounce=block.arrival==='Rubber'?Math.sin(p*Math.PI*3)*(1-p)*.35:0;
-        const k=scale*(1+bounce*motion);
+        const current=dt>=0 && (!items[i+1] || time<items[i+1].when);
+        const accent=current && motion?.055*cue.mids*(.5+cue.vocal):0;
+        const k=scale*(1+bounce*motion+accent);
         a.opacity=Math.round(255*(1-q));
         a.set_scale(k*(1+(sx-1)*Math.min(1,motion)),k*(1+(sy-1)*Math.min(1,motion)));
         a.translation_x=dx*motion;
@@ -211,7 +180,7 @@ function perform(block,time,age,w,h,opt,energy) {
             const dir=1;
             ghost.translation_y=dir*item.h*(j+1)*(1.05+.1*pulse)*ease(p);
             ghost.translation_x=dir*item.h*(j+1)*.29;
-            ghost.opacity=Math.round(255*(1-q)*(j?.15:.39));
+            ghost.opacity=Math.round(255*(1-q)*(j?.15:.39)*(1+(motion?cue.treble*.62:0)));
         });
     }
     const i=Math.floor(focus),f=focus-i;
@@ -222,16 +191,16 @@ function perform(block,time,age,w,h,opt,energy) {
     const tilt=(a.angle??0)*(1-f)+(b.angle??0)*f;
     const angle=motion*([-8,5,-4,8][style%4]+enter*[27,-70,8,55][style%4])
         -Math.min(1,motion)*tilt*.78*follow;
-    const z=fit*(1+follow*.31+motion*enter*.55+pulse*.028);
+    const z=fit*swell*rhythm*(1+follow*.31+motion*enter*.55+pulse*.028);
     root.rotation_angle_z=angle;root.set_scale(z,z);
     const r=angle*Math.PI/180;
     root.translation_x=-(x*Math.cos(r)-y*Math.sin(r))*z+motion*enter*w*.32;
     root.translation_y=-(x*Math.sin(r)+y*Math.cos(r))*z+motion*enter*h*.31-(opt.raise&&opt.showSong?.05:0)*h;
+    if(motion) root.translation_y+=h*.02*cue.lead;
     root.opacity=Math.round(255*(1-enter));
 }
 export class Kinetic {
-    constructor(parent,w,h,opt,album,key,surface) {
-        this.surface=surface;
+    constructor(parent,w,h,opt,album,key) {
         const source=album?.length?album:fallbackThemes;
         this.themes=key==='demo'?source:trackThemes(source,key);
         const ids=compositions.map((_,i)=>i);
@@ -243,7 +212,7 @@ export class Kinetic {
         this.glow=group(this.root,0,0,w,h);
         this.type=group(this.root,0,0,w,h);
     }
-    frame(sec,rows,i,title,words,now,bass,kick) {
+    frame(sec,rows,i,title,words,now,bass,kick,level,cue) {
         if(this.rows!==rows) {
             this.rows=rows;this.cues=cues(rows);this.key=null;
         }
@@ -263,7 +232,7 @@ export class Kinetic {
             this.palette=palette;
             this.colourAt=now;
             this.glow.destroy_all_children();
-            if(opt.chorusGlow) {
+            if(opt.chorusGlow || opt.bands || opt.beats || opt.predict) {
                 const halo=layer(this.glow,w/2-160,h/2-90,320,180,c=>{
                     const g=new Cairo.RadialGradient(160,90,0,160,90,89);
                     g.addColorStopRGBA(0,...rgb(palette[3]),.85);
@@ -275,7 +244,9 @@ export class Kinetic {
         }
         const power=still||camera==='Subtle'?0:strength[opt.preset]??1;
         const pulse=Math.min(1,bass*.6+kick*.6);
-        this.glow.opacity=peak && opt.chorusGlow?Math.round(power*(38+48*pulse)*ease((now-this.colourAt)/.55)):0;
+        const chorus=peak && opt.chorusGlow?(38+48*pulse)*ease((now-this.colourAt)/.55):0;
+        const shimmer=(cue.treble*27+cue.beat*38+cue.lead*15)*(1.4-.8*cue.vocal);
+        this.glow.opacity=Math.round(Math.min(215,power*(chorus+shimmer)));
         if(this.glow.opacity) {
             this.glow.translation_x=w*.31*Math.sin(sec*.77);
             this.glow.translation_y=h*.23*Math.cos(sec*.63);
@@ -290,14 +261,15 @@ export class Kinetic {
             this.previous=this.block;
             if(this.previous) this.previous.angle=this.previous.root.rotation_angle_z;
             const locked=compositions.indexOf(opt.poster);
-            const style=title?0:locked>=0?locked:this.order[i%this.order.length];
+            const style=title?0:locked>=0?locked:cue.style.poster??this.order[i%this.order.length];
             this.keep=opt.carry && !title && this.key===i-1 && power>0;
-            this.block=words.length?makePoster(this.type,this.ctx,words,style,palette,w,h,opt,this.surface):null;
+            this.block=words.length?makePoster(this.type,this.ctx,words,style,palette,w,h,opt,expression(level)):null;
             if(this.block){
                 this.block.camera=camera;
-                this.block.duration=Math.max(.12,Math.min(.65-.17*power,((rows[i+1]?.[0]??sec+3)-sec)*.45));
+                const deadline=Math.max(.12,((rows[i+1]?.[0]??sec+3)-sec)*.45);
+                this.block.duration=landing(cue,(.65-.17*power)*this.block.feel.tempo,deadline);
                 this.block.arrival=entrances.includes(opt.arrival)?opt.arrival:
-                    peak?(i%2?'Slam':'Orbit'):entrances[(style+i*2)%entrances.length];
+                    cue.style.arrival??(peak?(i%2?'Slam':'Orbit'):entrances[(style+i*2)%entrances.length]);
             }
             this.key=key;this.changed=now;
         }
@@ -317,6 +289,6 @@ export class Kinetic {
                 }
             }
         }
-        if(this.block)perform(this.block,title?age:sec-rows[i][0],age,w,h,opt,pulse);
+        if(this.block)perform(this.block,title?age:sec-rows[i][0],age,w,h,opt,pulse,level,cue);
     }
 }

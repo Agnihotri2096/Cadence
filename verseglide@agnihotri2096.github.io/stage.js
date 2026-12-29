@@ -2,7 +2,10 @@
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import St from 'gi://St';
-import {Kinetic,coverSurface,classicInk} from './kinetic.js';
+import Pango from 'gi://Pango';
+import {expression,lyricLevel} from './composition.js';
+import {musicCue,landing} from './sync.js';
+import {Kinetic} from './kinetic.js';
 
 export const layouts = ['Mixed','Editorial','Anthem','Float','Cascade','Marquee','Lean','Poem','Poster','Steps','Echo','Headliner','Cutout','Swell','Afterimage'];
 export const moves = ['Mixed','Lift','Slide','Spring','Slam','Spin','Fall','Glide','Expand','Flywheel','Fade','Pendulum','Ricochet','Tumble'];
@@ -25,9 +28,15 @@ function group(parent,x,y,w,h) {
 function rect(parent,x,y,w,h,fill,alpha=255) {
     return place(parent,new Clutter.Actor({background_color:color(fill),opacity:alpha}),x,y,w,h);
 }
-function type(parent,text,font,px,fill) {
+function type(parent,text,font,px,fill,feel=null) {
     const a=place(parent,new Clutter.Text({text,font_name:font+' '+Math.round(px)+'px',
         color:color(fill),single_line_mode:true}),0,0);
+    if(feel?.weight) {
+        const attrs=new Pango.AttrList();
+        attrs.insert(Pango.attr_weight_new(feel.weight));
+        attrs.insert(Pango.attr_letter_spacing_new(Math.round(px*feel.tracking*Pango.SCALE)));
+        a.set_attributes(attrs);
+    }
     const [,,w,h]=a.get_preferred_size();
     a.set_size(w,h);
     return a;
@@ -104,8 +113,7 @@ export class Stage {
             if (drift || opt.background==='Flow' || opt.audio)
                 this.light=image(this.root,art.glow,0,0,w,h);
         }
-        this.surface=opt.albumInk?coverSurface(art):null;
-        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key,this.surface):null;
+        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key):null;
         this.canvas=group(this.root,0,0,w,h);
         this.kineticRow=null;this.clockTime=null;
         if (!track?.key) return;
@@ -137,7 +145,7 @@ export class Stage {
             for (let i=0;i<12;i++) this.bars.push(rect(this.root,end-width-(105-6*i)*u,y-13*u,3*u,26*u,accent));
         }
     }
-    makeLine(row,len,index,title) {
+    makeLine(row,len,index,title,feel,cue) {
         const {w,h,u,opt,white,accent}=this;
         const seed=this.t.key+this.t.seed;
         const section=row[3];
@@ -151,9 +159,11 @@ export class Stage {
             else if (/\b(echo|again|repeat|remember)\b/i.test(row[1])) layout='Afterimage';
             else if (section==='drop') layout='Cutout';
         }
+        if(!title && opt.layout==='Mixed' && cue.style.layout) layout=cue.style.layout;
         if (title) layout='Editorial';
         if (title && row[1].trim().length===0) row=[0,'♪',[],'intro'];
         let move=opt.move==='Mixed'?(section==='drop'?'Slam':pick(moves)):opt.move;
+        if(!title && opt.move==='Mixed' && cue.style.move) move=cue.style.move;
         const camera=opt.camera==='Auto'?(section==='chorus'||section==='drop'?'Stream':section==='bridge'?'Subtle':'Follow'):opt.camera;
         const root=group(this.canvas,0,0,w,h);
         const words=wordsFor(row,len);
@@ -161,7 +171,7 @@ export class Stage {
         const maxWidth=w*.795;
         const heavy=['Cutout','Afterimage','Poster','Anthem','Lean','Echo'].includes(layout);
         const size=Math.round(u*(heavy?129:109)*(words.length>8?.78:1)*(section==='chorus'?1.09:1));
-        const gap=size*.23;
+        const gap=size*.23*feel.gap;
         let lines=[[]],lineWidth=0;
         words.forEach(([when,text],i)=>{
             const final=i===words.length-1;
@@ -169,12 +179,8 @@ export class Stage {
             const headline=layout==='Headliner';
             const face=headline?(final?'Liberation Serif Bold Italic':'IBM Plex Sans SemiBold'):
                 layout==='Cutout' && i%2?'Liberation Serif Bold Italic':emphasis?'Liberation Serif Bold Italic':layout==='Poem'?'Liberation Serif':heavy?'Noto Sans Black':'IBM Plex Sans Bold';
-            let a=type(root,(!title && heavy)?text.toUpperCase():text,face,
-                size*(headline?(final?2.05:.76):emphasis?1.18:layout==='Cascade'?1-.33*i/words.length:1),final?accent:white);
-            if(this.surface) {
-                const ink=layout==='Cutout'?(opt.invert?'#fcf9f7':'#181521'):(final?accent:white);
-                a=classicInk(root,a,this.surface,ink,final);
-            }
+            const a=type(root,(!title && heavy)?text.toUpperCase():text,face,
+                size*(headline?(final?2.05:.76):emphasis?1.18:layout==='Cascade'?1-.33*i/words.length:1),final?accent:white,feel);
             const br=(headline && final) || (layout==='Poster' && i===Math.ceil(words.length/2)) ||
                 (layout==='Steps' && i%2===0) || (layout==='Editorial' && final && words.length>=3 && words.length<=5);
             if (i && (br || lineWidth+a.width>maxWidth)) {lines.push([]); lineWidth=0;}
@@ -201,7 +207,7 @@ export class Stage {
                 if (layout==='Cutout') {
                     const chip=rect(block,a.x-gap*.4,cy-size*.53,a.width+gap*.8,size*1.06,k%2?accent:white);
                     block.set_child_below_sibling(chip,a);
-                    if(!this.surface) a.color=color(opt.invert?'#fcf9f7':'#181521');
+                    a.color=color(opt.invert?'#fcf9f7':'#181521');
                     item.chip=chip;
                     item.angle=[-5,4,-2,6][k%4];
                 }
@@ -236,9 +242,9 @@ export class Stage {
             }
         }
         root.y=-.023*h;
-        return {root,items,move,camera,layout,title,index,section,mark,size};
+        return {root,items,move,camera,layout,title,index,section,mark,size,feel,span:landing(cue,.48*feel.tempo,len*.36)};
     }
-    frame(pos,rows,now,bass,kick) {
+    frame(pos,rows,now,bass,kick,intensity=null,features=null) {
         const {w,h,u,opt,white,t}=this;
         if (this.fill) {
             this.fill.scale_x=clamp(pos/Math.max(.1,t.duration));
@@ -288,6 +294,12 @@ export class Stage {
         }
         const i=lo-1;
         const title=i<0 || !rows[i][1] || sec-rows[i][0]>11;
+        const cue=musicCue(opt,t,features,now,sec,rows,i,title);
+        if(this.light && opt.camera!=='Off') {
+            const accent=cue.treble*38+cue.beat*46+cue.lead*18;
+            this.light.opacity=Math.round(Math.min(245,this.light.opacity+accent*(1.4-cue.vocal*.8)));
+        }
+        const level=lyricLevel(opt.emotional && !title,intensity,rows[i]?.[3]);
         if (this.kinetic) {
             this.canvas.hide();
             this.kinetic.root.show();
@@ -297,7 +309,7 @@ export class Stage {
                 const seconds=title?2.3:Math.max(.25,(rows[i+1]?.[0]??(t.duration||sec+4))-source[0]);
                 this.kineticWords=title?(opt.showSong?wordsFor([0,t.title,[]],seconds):[]):wordsFor(source,seconds);
             }
-            this.kinetic.frame(sec,rows,i,title,this.kineticWords,now,bass,kick,t.key);
+            this.kinetic.frame(sec,rows,i,title,this.kineticWords,now,bass,kick,level,cue);
             return;
         }
         if (title && !opt.showSong) {
@@ -313,13 +325,15 @@ export class Stage {
             this.prev?.root.destroy();
             if (!this.line) this.canvas.destroy_all_children();
             this.prev=this.line;
-            this.line=this.makeLine(row,len,i,title);
+            this.line=this.makeLine(row,len,i,title,expression(level),cue);
             this.last=key;
             this.changed=now;
         }
         const {root,items,move,camera,layout,section}=this.line;
         const age=now-this.changed;
-        const span=Math.min(.48,len*.36);
+        const feel=this.line.feel;
+        const live=expression(level);
+        const span=this.line.span;
         const q=1-ease(age/span);
         const still=camera==='Off',quiet=camera==='Subtle';
         const direction=(i%2?1:-1);
@@ -338,12 +352,18 @@ export class Stage {
         }
         const progress=title?.5:clamp((sec-row[0])/Math.min(len,9));
         const drift=still||title?0:stream?(.5-progress)*w*.125:Math.sin(progress*Math.PI)*w*.009*direction;
-        root.translation_x=dx*q+drift;
-        root.translation_y=dy*q+(layout==='Float'&&!still?Math.sin(now*1.9)*u*11:0);
+        root.translation_x=(dx*q+drift)*live.motion;
+        root.translation_y=dy*q*live.motion+(layout==='Float'&&!still?Math.sin(now*1.9)*u*11:0);
         root.rotation_angle_z=stream?(q*9*direction+(progress-.5)*3):0;
         root.opacity=still?255:Math.round(255*(1-q));
         const zoom=still?1:1+(quiet?.007:.021)*bass+(quiet?.009:.036)*kick+(dive?-.55*q:0)+(section==='chorus'?progress*.035:0);
-        root.set_scale(zoom,zoom);
+        const rhythm=still||quiet?1:1+cue.beat*.036-cue.lead*.045;
+        const scale=rhythm*zoom*(still||quiet?feel.size:feel.size+.35*(live.size-feel.size));
+        if(!still && !quiet) {
+            root.translation_y+=h*.018*cue.lead;
+            root.rotation_angle_z+=(cue.beat-cue.lead)*(1-cue.vocal)*direction*1.8;
+        }
+        root.set_scale(scale,scale);
         const {mark,size}=this.line;
         const elapsed=title?age:sec-row[0];
         const current=items.findLastIndex(o=>o.when<=elapsed);
@@ -353,6 +373,7 @@ export class Stage {
                 const {a,when}=items[current];
                 const end=items[current+1]?.when??len;
                 const ratio=clamp((elapsed-when)/Math.max(.1,end-when));
+                mark.scale_y=quiet?1:1+cue.treble*.85;
                 mark.scale_x=a.width*(.12+.88*ease(ratio));
                 mark.opacity=Math.round(225*(1-ratio**4));
                 mark.set_position(a.x,a.y+a.height*.87);
@@ -360,11 +381,16 @@ export class Stage {
         }
         for(let j=0;j<items.length;j++) {
             const o=items[j];
-            const p=still?1:clamp(((title?age:sec-row[0])-o.when+.09)/Math.min(.36,len*.32));
-            if (o.p===p && !o.stars && !o.trail && !o.chip && layout!=='Swell') continue;
+            const p=still?1:clamp(((title?age:sec-row[0])-o.when+.09)/Math.min(.36*feel.tempo,len*.32));
+            if (o.p===p && !o.focused && j!==current && !o.stars && !o.trail && !o.chip && layout!=='Swell') continue;
             o.p=p;
             const a=o.a;
-            motion(quiet?'Fade':move,a,p,u,j);
+            motion(quiet?'Fade':move,a,p,u*feel.motion,j);
+            o.focused=!still && !quiet && j===current;
+            if(o.focused) {
+                const extra=1+.054*cue.mids*(.5+cue.vocal);
+                a.set_scale(a.scale_x*extra,a.scale_y*extra);
+            }
             const energy=still||quiet?0:bass*.5+kick*.5;
             if (o.stars) o.stars.forEach((star,n)=>{
                 star.opacity=Math.round(255*p);

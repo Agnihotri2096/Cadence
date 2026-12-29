@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {genres,genreOf} from './sync.js';
 import {launch} from './player.js';
 import {compositions,entrances} from './composition.js';
 import Gio from 'gi://Gio';
@@ -11,7 +12,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Stage,layouts,moves} from './stage.js';
 
 const now=()=>GLib.get_monotonic_time()/1e6;
-const defaults={live:true,albumInk:false,preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
+const defaults={live:true,genre:'Auto',beats:true,bands:true,voice:true,predict:true,emotional:true,preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
     chorusGlow:true,carry:false,clock24:true,clockFallback:false,kinetic:true,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
     accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
 const file=(app='verseglide')=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),app,'settings.json']));
@@ -46,6 +47,7 @@ export default class Verseglide extends Extension {
     }
     _initialize(saved) {
         delete saved.film;
+        delete saved.albumInk;
         if (!('sleepIdle' in saved) && saved.player==='Any MPRIS') saved.player='Auto';
         this.settings={...defaults,offsets:{},...saved,demo:false};
         this._track=null; this._rows=[]; this._art=null;
@@ -125,9 +127,9 @@ export default class Verseglide extends Extension {
         }
         timing.menu.addAction('Reload lyrics',()=>this._command('reload'));
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        const choice=(key,label,options)=>{
+        const choice=(key,label,options,container=menu)=>{
             const sub=new PopupMenu.PopupSubMenuMenuItem(label+'   ·   '+this.settings[key]);
-            menu.addMenuItem(sub);
+            container.addMenuItem(sub);
             if (['layout','move','background'].includes(key)) {
                 traditional.push(sub);
                 sub.visible=!this.settings.kinetic;
@@ -150,11 +152,11 @@ export default class Verseglide extends Extension {
         };
         const kinetic=new PopupMenu.PopupSwitchMenuItem('Kinetic type',this.settings.kinetic);
         menu.addMenuItem(kinetic);
-        const ink=new PopupMenu.PopupSwitchMenuItem('Album art in lyrics',this.settings.albumInk);
-        menu.addMenuItem(ink);
-        ink.connect('toggled',(_item,on)=>{
-            this.settings.albumInk=on;
-            this._changed('albumInk');
+        const emotional=new PopupMenu.PopupSwitchMenuItem('Emotional typography',this.settings.emotional);
+        menu.addMenuItem(emotional);
+        emotional.connect('toggled',(_item,on)=>{
+            this.settings.emotional=on;
+            this._changed('emotional');
         });
         const traditional=[],posters=[];
         kinetic.connect('toggled',(_item,enabled)=>{
@@ -164,6 +166,20 @@ export default class Verseglide extends Extension {
             this._changed('kinetic');
         });
         choice('player','Player',['Auto','Lyra','YouTube Music','Any MPRIS']);
+        const sync=new PopupMenu.PopupSubMenuMenuItem('Music sync');
+        menu.addMenuItem(sync);
+        this._sync=sync;
+        choice('genre','Genre style',genres,sync.menu);
+        for(const [key,label] of [['bands','Frequency effects'],['beats','Beat and tempo sync'],
+            ['voice','Vocal focus'],['predict','Anticipate transitions']]) {
+            const item=new PopupMenu.PopupSwitchMenuItem(label,this.settings[key]);
+            sync.menu.addMenuItem(item);
+            item.connect('toggled',(_item,on)=>{
+                this.settings[key]=on;
+                this._save();
+                this._syncLabel();
+            });
+        }
         choice('camera','Camera',['Auto','Follow','Stream','Subtle','Off']);
         choice('preset','Motion',['Minimal','Calm','Balanced','Hype','Chaos']);
         choice('poster','Composition',['Auto',...compositions]);
@@ -188,7 +204,18 @@ export default class Verseglide extends Extension {
             (['demo'].includes(key)?menu:more.menu).addMenuItem(b);
         }
     }
+    _syncLabel() {
+        const t=this._track;
+        const active=t?.playing && this.settings.audio && now()-this._soundTime<.5;
+        const a=active?this._features:null;
+        const genre=this.settings.genre==='Auto'?(genreOf(t?.genre)||a?.style):this.settings.genre;
+        const parts=['Music sync'];
+        if(t?.playing && genre && genre!=='Neutral') parts.push(genre);
+        if(a?.period && this.settings.beats) parts.push(Math.round(60/a.period)+' BPM');
+        this._sync.label.text=parts.join(' · ');
+    }
     _statusText() {
+        this._syncLabel();
         const t=this._track;
         this._status.label.text=t?.key?(t.player+'   ·   '+t.title.slice(0,28)):'Verseglide';
         this._detail.label.text=t?.key && !t.playing?'Paused':this._source;
@@ -198,6 +225,7 @@ export default class Verseglide extends Extension {
     }
     _changed(key) {
         this._save();
+        this._syncLabel();
         if (!this.settings.live) return;
         if (['provider','demo','player','background','audio','invert','sleepIdle'].includes(key)) this._start();
         this._rebuild();
@@ -257,6 +285,9 @@ export default class Verseglide extends Extension {
     _receive(msg) {
         if (msg.track) {
             const same=this._track?.key===msg.track.key;
+            this._features=null;
+            this._intensity=null;
+            this._soundTime=this._bass=this._kick=0;
             this._track=msg.track;
             this._track.seed=Math.random();
             this._source=this._track.key?(this._track.playing?'Finding lyrics…':'Paused'):'Waiting for music';
@@ -270,7 +301,12 @@ export default class Verseglide extends Extension {
             const expected=t.pos+(msg.clock.stamp-t.stamp)*t.rate;
             if (!changed && t.playing && Math.abs(msg.clock.pos-expected)<.16)
                 msg.clock.pos=expected*.82+msg.clock.pos*.18;
+            if(changed || Math.abs(msg.clock.pos-expected)>.85 || t.rate!==msg.clock.rate) {
+                this._features=null;
+                this._soundTime=0;
+            }
             Object.assign(t,msg.clock);
+            this._syncLabel();
             if (!changed) return;
             if (t.playing && this._source==='Paused') this._source='Finding lyrics…';
             this._checkVisibility();
@@ -282,6 +318,8 @@ export default class Verseglide extends Extension {
             this._art=msg.art;
             this._views.forEach(s=>s.load(this._track,msg.art));
         } else if ('bass' in msg) {
+            this._features=msg;
+            this._intensity=msg.intensity??null;
             this._bass=msg.bass;
             this._kick=msg.kick;
             this._soundTime=now();
@@ -329,7 +367,7 @@ export default class Verseglide extends Extension {
         const pos=t?.playing?t.pos+(n-t.stamp)*t.rate:(t?.pos??0);
         const gain=this.settings.audio?Math.max(0,Math.min(1,1.5-5*(n-this._soundTime))):0;
         this._views.forEach(s=>{
-            if (!s.covered) s.frame(pos,this._rows,n,this._bass*gain,this._kick*gain);
+            if (!s.covered) s.frame(pos,this._rows,n,this._bass*gain,this._kick*gain,gain>0?this._intensity:null,gain>0?this._features:null);
         });
     }
     _suspend() {
@@ -354,6 +392,8 @@ export default class Verseglide extends Extension {
         this._pending?.cancel();
         this._pending=null;
         this._suspend();
+        this._sync?.destroy();
+        this._sync=null;
         this._timing?.destroy();
         this._timing=null;
         this._detail?.destroy();

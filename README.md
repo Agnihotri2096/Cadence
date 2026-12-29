@@ -6,16 +6,32 @@
 
 [Watch Kinetic type](media/kinetic.mp4) · [Classic typography demo](media/verseglide.mp4) · [Download a release](https://github.com/Agnihotri2096/Verseglide/releases/latest)
 
-## Wallpaper and album art switches
+## Live wallpaper and emotional typography
 
 Open the **waveform icon** in the GNOME panel. Both switches remember your choice across sessions.
 
 - **Live wallpaper** starts on. Switch it off to bring back your normal desktop while keeping the panel menu. This stops the playback listener, lyric lookups, audio monitoring and animations. Your music continues playing. Turn it back on to sync with the current song.
-- **Album art in lyrics** starts off. Turn it on to fill the letters with the album cover in kinetic and classic layouts. The final word gets the strongest effect. You can hide the song card independently. When artwork is missing, the usual text colours take over.
+- **Emotional typography** starts on in both kinetic and classic layouts. Quiet lines use lighter, smaller letters with more space. Louder passages bring heavier type, tighter spacing and faster entrances. Turn it off to keep the standard typography.
 
-Try **Demo lyrics** with **Album art in lyrics** enabled to preview the effect with an original abstract cover.
+Verseglide measures the loudness of the monitored output, bass and kicks. It sets weight and spacing at the start of each line so the words stay in place, then adjusts scale and motion as the music changes. If **Display → React to output audio** is off or the meter is unavailable, lyric sections guide the effect. **Demo lyrics** uses a simulated change in intensity.
 
-![Album artwork inside the letters of a demo line](media/album-lyrics.png)
+| Quiet passage | Loud passage |
+| --- | --- |
+| ![Light, widely spaced lyrics](media/quiet.png) | ![Heavy, tightly spaced lyrics](media/loud.png) |
+
+## Music sync
+
+Open **Waveform → Music sync** to see the current visual style and estimated BPM. With **Display → React to output audio** enabled, the GJS worker analyses the default output locally. The meter hears everything on that output, including other apps. The demo uses a simulated 120 BPM pulse.
+
+| Control | What changes |
+| --- | --- |
+| Frequency effects | A 1,024-point FFT separates bass, mids and treble. Bass drives the existing pulse, mids lift the active word and treble brightens the glow, outline echoes or underline. Switch this off to keep the original bass response without the extra frequency effects. |
+| Beat and tempo sync | Detected attacks trigger short accents. Once a steady pulse emerges, nearby line animations land on beats. Lyric timestamps always take priority. |
+| Genre style | Auto reads the player's genre tag first and otherwise estimates a style from tempo and frequency balance. Choose Pop, Rock, Jazz, EDM, Hip-hop or Acoustic manually, or Neutral for the regular mix. Locked layouts and transitions take priority. |
+| Vocal focus | Harmonic content, midrange energy and timed lyrics help estimate when vocals are present. The camera settles and the current word gains emphasis. Instrumental gaps bring more background motion and light. |
+| Anticipate transitions | The camera eases back up to 180 ms before the next lyric and up to 105 ms before an expected beat. No words are advanced. |
+
+Tempo detection looks for a pulse between 65 and 180 BPM. Irregular rhythms may give a half- or double-time estimate. Genre and voice cues are estimates. Pitched instruments can resemble singing. When audio is unavailable, timed lyrics and genre tags still work. **Camera → Off** keeps the lyrics still.
 
 ## Album colours in Kinetic type
 
@@ -139,7 +155,7 @@ To remove Verseglide, run `gnome-extensions uninstall verseglide@agnihotri2096.g
 
 ## Development
 
-Run `gjs -m test-composition.js` for layout and palette checks and `bash test-worker.sh` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, classic animation in `stage.js`, kinetic typography in `kinetic.js` and `composition.js`, and a separate GJS worker for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
+Run `gjs -m test-sync.js` for synthetic frequency, beat and timing tests, `gjs -m test-composition.js` for layout and palette checks and `bash test-worker.sh` for offline metadata, lyrics and matching tests. The extension directory contains the GNOME panel and process management in `extension.js`, classic animation in `stage.js`, kinetic typography in `kinetic.js` and `composition.js`, and a separate GJS worker for MPRIS, audio, artwork and lyric retrieval. To report a bug, include your GNOME version, player, chosen mode and steps to reproduce. Remove any private song or account details from logs.
 
 ## License
 

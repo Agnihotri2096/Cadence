@@ -66,7 +66,12 @@ export function run(finish) {
         pulse.tick(!opt.demo && active && state?.playing && opt.audio);
         if(opt.demo && active && !demoTimer) {
             demoTimer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,25,()=>{
-                send({bass:.85*Math.exp(-((now()-started)%.5)*6),kick:0});
+                const time=(now()-started)%32;
+                const intensity=[.09,.36,.65,.98,.22,.52,.76,1][Math.floor(time/4)];
+                const beat=Math.exp(-(time%.5)*8);
+                send({bass:.85*beat,kick:beat,intensity,period:.5,beatAt:now()-time%.5,
+                    mids:.5+.4*Math.sin(time*4),treble:Math.exp(-(time%.25)*14),
+                    vocal:.7,style:['Acoustic','Pop','Rock','EDM'][Math.floor(time/8)]});
                 return GLib.SOURCE_CONTINUE;
             });
         }
@@ -87,14 +92,18 @@ export function run(finish) {
                 lyricsJob=artJob=null;
                 failures=0;
                 retry=artRetry=Infinity;
+                pulse.reset();
                 send({track:t});
                 if(t.playing) find();
                 if(t.playing || !opt.sleepIdle) artwork();
             } else {
+                const expected=old.pos+(t.stamp-old.stamp)*old.rate;
+                if(t.playing!==old.playing || t.rate!==old.rate || Math.abs(t.pos-expected)>.85)
+                    pulse.reset();
                 if(old.art!==t.art || now()>=artRetry) artwork();
                 if(t.playing && (!lyricsJob || now()>=retry)) find();
-                const {stamp,pos,playing,rate,player,duration}=t;
-                if(t.key) send({clock:{stamp,pos,playing,rate,player,duration}});
+                const {stamp,pos,playing,rate,player,duration,genre}=t;
+                if(t.key) send({clock:{stamp,pos,playing,rate,player,duration,genre}});
             }
             sound();
         } catch (error) {
