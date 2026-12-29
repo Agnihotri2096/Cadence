@@ -1,10 +1,10 @@
 {
   "uuid": "verseglide@agnihotri2096.github.io",
   "name": "Verseglide",
-  "description": "Animated lyrics on your desktop, with colours from the album cover. Use the waveform menu to switch the wallpaper on or off, sync typography to tempo and musical intensity or try demo lyrics.\n\nThe GJS worker uses libsoup 3 and GdkPixbuf. Lyra playback can use lyra-cli for word timings. Optional audio effects use pactl and parec to analyse the default audio output locally. Verseglide reads MPRIS media metadata, loads artwork from the player and can send song titles and artists to LRCLIB and NetEase for synced lyrics. See the project page for dependencies and data handling. Choose Lyrics → Local only to skip online lyric lookups.",
+  "description": "Choose Original for animated lyrics or Instrumental for a circular frequency visualizer with album colours. Use the waveform menu to switch the wallpaper on or off, sync typography to tempo and musical intensity or try demo lyrics.\n\nThe GJS worker uses libsoup 3 and GdkPixbuf. Lyra playback can use lyra-cli for word timings. Optional audio effects use pactl and parec to analyse the default audio output locally. Verseglide reads MPRIS media metadata, loads artwork from the player and can send song titles and artists to LRCLIB and NetEase for synced lyrics. See the project page for dependencies and data handling. Choose Lyrics → Local only to skip online lyric lookups.",
   "shell-version": [
     "51"
   ],
   "url": "https://github.com/Agnihotri2096/Verseglide",
-  "version-name": "1.8.0"
+  "version-name": "1.9.1"
 }

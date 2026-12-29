@@ -31,6 +31,7 @@ export function run(finish) {
         lyricsJob?.cancel();
         const job=lyricsJob=new Gio.Cancellable();
         retry=Infinity;
+        if(opt.instrumental) {send({rows:[],source:'Instrumental'});return;}
         if(opt.demo) {send({rows:demoRows,source:'Demo'});return;}
         let result;
         try {result=await lookup(state,opt.provider,force,job);}
@@ -69,7 +70,9 @@ export function run(finish) {
                 const time=(now()-started)%32;
                 const intensity=[.09,.36,.65,.98,.22,.52,.76,1][Math.floor(time/4)];
                 const beat=Math.exp(-(time%.5)*8);
-                send({bass:.85*beat,kick:beat,intensity,period:.5,beatAt:now()-time%.5,
+                const bins=Array.from({length:40},(_,i)=>.08+.84*(.55+.45*Math.sin(time*4+i*.4))*
+                    (.5+.5*Math.cos(i*1.7+time*3))+.08*beat);
+                send({bins,bass:.85*beat,kick:beat,intensity,period:.5,beatAt:now()-time%.5,
                     mids:.5+.4*Math.sin(time*4),treble:Math.exp(-(time%.25)*14),
                     vocal:.7,style:['Acoustic','Pop','Rock','EDM'][Math.floor(time/8)]});
                 return GLib.SOURCE_CONTINUE;

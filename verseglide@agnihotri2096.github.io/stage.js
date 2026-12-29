@@ -5,6 +5,7 @@ import St from 'gi://St';
 import Pango from 'gi://Pango';
 import {expression,lyricLevel} from './composition.js';
 import {musicCue,landing} from './sync.js';
+import {Instrumental} from './modes.js';
 import {Kinetic} from './kinetic.js';
 
 export const layouts = ['Mixed','Editorial','Anthem','Float','Cascade','Marquee','Lean','Poem','Poster','Steps','Echo','Headliner','Cutout','Swell','Afterimage'];
@@ -106,14 +107,15 @@ export class Stage {
         const {w,h,u,opt,white}=this;
         const accent=this.accent=art?.accent ?? (opt.invert?'#5b3298':'#ffac89');
         rect(this.root,0,0,w,h,opt.invert?'#f5f1ef':'#100f19');
-        if (!opt.kinetic && art && opt.background!=='Solid') {
+        this.scene=opt.mode==='Instrumental' && track?.key?new Instrumental(this.root,w,h,opt,art):null;
+        if (!this.scene && !opt.kinetic && art && opt.background!=='Solid') {
             const drift=opt.background==='Album drift';
             this.bg=image(this.root,art.bg,drift?-.055*w:0,drift?-.055*h:0,
                 w*(drift?1.11:1),h*(drift?1.11:1));
             if (drift || opt.background==='Flow' || opt.audio)
                 this.light=image(this.root,art.glow,0,0,w,h);
         }
-        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key):null;
+        this.kinetic=!this.scene && opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key):null;
         this.canvas=group(this.root,0,0,w,h);
         this.kineticRow=null;this.clockTime=null;
         if (!track?.key) return;
@@ -251,7 +253,8 @@ export class Stage {
             const value=duration(Math.max(0,pos));
             if (this.elapsed.text!==value) this.elapsed.text=value;
         }
-        if (!t?.key || !t.playing || (opt.clockFallback && !rows.length)) {
+        if (!t?.key || !t.playing || (!this.scene && opt.clockFallback && !rows.length)) {
+            this.scene?.base.hide();
             if (this.kinetic) this.kinetic.root.hide();
             this.canvas.visible=opt.clock || Boolean(t?.playing && opt.clockFallback);
             if (!this.canvas.visible) return;
@@ -287,6 +290,13 @@ export class Stage {
         }
         this.bars.forEach((bar,i)=>bar.scale_y=.14+(bass+kick*.38)*(.57+.43*Math.sin(now*7+i*1.84)));
         const sec=pos+(opt.offsets[t.key]??0)/1000;
+        if(this.scene) {
+            this.canvas.hide();
+            this.scene.base.show();
+            const cue=musicCue(opt,t,features,now,pos,[],-1,true);
+            this.scene.frame(pos,now,cue,bass,features);
+            return;
+        }
         let lo=0,hi=rows.length;
         while (lo<hi) {
             const m=(lo+hi)>>1;

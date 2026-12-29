@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {modes} from './modes.js';
 import {genres,genreOf} from './sync.js';
 import {launch} from './player.js';
 import {compositions,entrances} from './composition.js';
@@ -12,7 +13,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Stage,layouts,moves} from './stage.js';
 
 const now=()=>GLib.get_monotonic_time()/1e6;
-const defaults={live:true,genre:'Auto',beats:true,bands:true,voice:true,predict:true,emotional:true,preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
+const defaults={live:true,mode:'Original',genre:'Auto',beats:true,bands:true,voice:true,predict:true,emotional:true,preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
     chorusGlow:true,carry:false,clock24:true,clockFallback:false,kinetic:true,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
     accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
 const file=(app='verseglide')=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),app,'settings.json']));
@@ -46,6 +47,7 @@ export default class Verseglide extends Extension {
         load(false);
     }
     _initialize(saved) {
+        if(!modes.includes(saved.mode)) saved.mode='Original';
         delete saved.film;
         delete saved.albumInk;
         if (!('sleepIdle' in saved) && saved.player==='Any MPRIS') saved.player='Auto';
@@ -141,10 +143,12 @@ export default class Verseglide extends Extension {
             const buttons=[];
             for (const value of options) {
                 const b=sub.menu.addAction(String(value),()=>{
+                    const old=this.settings[key];
                     this.settings[key]=value;
+                    if(key==='mode') refreshControls();
                     sub.label.text=label+'   ·   '+value;
                     buttons.forEach(([item,v])=>item.setOrnament(v===value?PopupMenu.Ornament.CHECK:PopupMenu.Ornament.NONE));
-                    this._changed(key);
+                    this._changed(key,old);
                 });
                 if (value===this.settings[key]) b.setOrnament(PopupMenu.Ornament.CHECK);
                 buttons.push([b,value]);
@@ -159,10 +163,18 @@ export default class Verseglide extends Extension {
             this._changed('emotional');
         });
         const traditional=[],posters=[];
+        const refreshControls=()=>{
+            const standard=this.settings.mode==='Original';
+            kinetic.visible=standard;
+            emotional.visible=standard;
+            for(const item of posters) item.visible=standard && this.settings.kinetic;
+            for(const item of traditional) item.visible=standard && !this.settings.kinetic;
+            this._timing.visible=this.settings.mode!=='Instrumental' && Boolean(this._track?.key);
+        };
+        choice('mode','Visual mode',modes);
         kinetic.connect('toggled',(_item,enabled)=>{
             this.settings.kinetic=enabled;
-            for (const sub of posters) sub.visible=enabled;
-            for (const sub of traditional) sub.visible=!enabled;
+            refreshControls();
             this._changed('kinetic');
         });
         choice('player','Player',['Auto','Lyra','YouTube Music','Any MPRIS']);
@@ -188,6 +200,7 @@ export default class Verseglide extends Extension {
         choice('layout','Layout',layouts);
         choice('move','Transition',moves);
         choice('background','Background',['Album drift','Blurred art','Flow','Gradient','Solid']);
+        refreshControls();
         choice('fps','Frame limit',[20,30,45,60]);
         const more=new PopupMenu.PopupSubMenuMenuItem('Display');
         menu.addMenuItem(more);
@@ -221,13 +234,14 @@ export default class Verseglide extends Extension {
         this._detail.label.text=t?.key && !t.playing?'Paused':this._source;
         const offset=this.settings.offsets[t?.key]??0;
         this._timing.label.text='Lyric timing   ·   '+(offset?Math.abs(offset/1000)+' s '+(offset>0?'earlier':'later'):'On time');
-        this._timing.visible=!!t?.key;
+        this._timing.visible=this.settings.mode!=='Instrumental' && !!t?.key;
     }
-    _changed(key) {
+    _changed(key,old) {
         this._save();
         this._syncLabel();
         if (!this.settings.live) return;
-        if (['provider','demo','player','background','audio','invert','sleepIdle'].includes(key)) this._start();
+        const lyricsChanged=key==='mode' && old!==this.settings.mode;
+        if (lyricsChanged || ['provider','demo','player','background','audio','invert','sleepIdle'].includes(key)) this._start();
         this._rebuild();
         this._checkVisibility();
     }

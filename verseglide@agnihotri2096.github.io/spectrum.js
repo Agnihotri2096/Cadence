@@ -119,6 +119,9 @@ export class BeatClock {
     }
 }
 
+// Forty logarithmically spaced buckets from the first usable FFT bin to
+// Nyquist. Keep at least one distinct FFT bin for each low frequency bar.
+const edges=Array.from({length:41},(_,i)=>Math.max(2+i,Math.round(2*256**(i/40))));
 export class Analyzer {
     constructor() {
         this.spectrum=new Spectrum();
@@ -127,6 +130,7 @@ export class Analyzer {
         this.used=0;
         this.peaks=[.04,.04,.02];
         this.bands=[0,0,0];
+        this.bins=new Array(40).fill(0);
         this.flux=.02;
         this.avg=.015;
         this.vocal=0;
@@ -164,6 +168,12 @@ export class Analyzer {
             this.bands[i]+=(target-this.bands[i])*(target>this.bands[i]?.45:.11);
             this.profile[i]+=.008*(raw[i]-this.profile[i]);
         }
+        for(let i=0;i<40;i++) {
+            let sum=0;
+            for(let k=edges[i];k<edges[i+1];k++) sum+=this.spectrum.magnitude[k]**2;
+            const target=clamp((10*Math.log10(sum+1e-10)+64)/60);
+            this.bins[i]+=(target-this.bins[i])*(target>this.bins[i]?.64:.1);
+        }
         this.frames++;
         const [bass,mids,treble]=this.bands;
         const clock=this.clock.snapshot(time);
@@ -176,6 +186,6 @@ export class Analyzer {
             else if(clock.period && m>l) style='Pop';
             else if(m>l*1.6 && h<m*.14) style='Acoustic';
         }
-        return {db,bass,kick,mids,treble,vocal:this.vocal,onset,style,...clock};
+        return {db,bass,kick,mids,treble,bins:this.bins.map(v=>Math.round(v*255)/255),vocal:this.vocal,onset,style,...clock};
     }
 }

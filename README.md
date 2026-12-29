@@ -6,6 +6,15 @@
 
 [Watch Kinetic type](media/kinetic.mp4) · [Classic typography demo](media/verseglide.mp4) · [Download a release](https://github.com/Agnihotri2096/Verseglide/releases/latest)
 
+## Visual mode
+
+Choose one of two modes from the waveform menu. Your choice is saved across sessions.
+
+- **Original** is the default. It restores your saved kinetic or classic typography, layouts, transitions and background preferences.
+- **Instrumental** shows a circular 40-band spectrum and animated waves. It skips lyric lookups and keeps the visualizer visible without synced lyrics. Enable **Display → React to output audio** for live frequency data. The song card and playback progress can be hidden separately.
+
+If you previously selected a discontinued mode, Verseglide opens in Original.
+
 ## Live wallpaper and emotional typography
 
 Open the **waveform icon** in the GNOME panel. Both switches remember your choice across sessions.

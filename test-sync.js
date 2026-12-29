@@ -49,3 +49,16 @@ check(genres.slice(2).every(name=>profile(name,0).arrival) && genreOf('Hip Hop')
 check(Math.abs(landing(cue(.1),.45,1)-.4)<.001,'Entrance lands on next beat');
 check(landing(cue(.1),.45,.12)===.12,'Rapid line timing wins');
 check(!musicCue(opt,{},data,3,1,[],0,true).period,'No stale predictions');
+
+// Verify the live visualizers receive ordered, normalized frequency levels.
+function bars(hz) {
+    const analyzer=new Analyzer();
+    const bytes=new Uint8Array(8192),view=new DataView(bytes.buffer);
+    tone(hz,4096).forEach((v,i)=>view.setInt16(i*2,Math.round(v*32767),true));
+    let result;
+    analyzer.feed(bytes,1,data=>{result=data.bins;});
+    check(result.length===40 && result.every(v=>v>=0 && v<=1),'40 bounded bands at '+hz+' Hz');
+    return result.indexOf(Math.max(...result));
+}
+const low=bars(94),middle=bars(875),high=bars(5000);
+check(low<middle && middle<high,'Spectrum runs from bass to treble');
