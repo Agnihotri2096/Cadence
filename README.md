@@ -6,6 +6,17 @@
 
 [Watch Kinetic type](media/kinetic.mp4) · [Classic typography demo](media/verseglide.mp4) · [Download a release](https://github.com/Agnihotri2096/Verseglide/releases/latest)
 
+## Wallpaper and album art switches
+
+Open the **waveform icon** in the GNOME panel. Both switches remember your choice across sessions.
+
+- **Live wallpaper** starts on. Switch it off to bring back your normal desktop while keeping the panel menu. This stops the playback listener, lyric lookups, audio monitoring and animations. Your music continues playing. Turn it back on to sync with the current song.
+- **Album art in lyrics** starts off. Turn it on to fill the letters with the album cover in kinetic and classic layouts. The final word gets the strongest effect. You can hide the song card independently. When artwork is missing, the usual text colours take over.
+
+Try **Demo lyrics** with **Album art in lyrics** enabled to preview the effect with an original abstract cover.
+
+![Album artwork inside the letters of a demo line](media/album-lyrics.png)
+
 ## Album colours in Kinetic type
 
 Verseglide samples the cover locally and builds 12 combinations of background, text and accents. Dominant colours set the backdrop, while smaller vivid details can highlight a word. Verseglide lightens or darkens the sampled colours for contrast. Monochrome covers stay monochrome.

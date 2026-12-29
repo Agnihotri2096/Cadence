@@ -46,7 +46,7 @@ export function run(finish) {
         const job=artJob=new Gio.Cancellable();
         artRetry=Infinity;
         try {
-            const art=await prepare(state.art,opt.background,opt.invert,job);
+            const art=await prepare(state.art,opt.background,opt.invert,job,opt.demo);
             if(job.is_cancelled()) return;
             if(art.retry) artRetry=now()+60;
             send({art});

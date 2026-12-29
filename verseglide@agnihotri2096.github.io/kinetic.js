@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Cairo from 'cairo';
+import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
@@ -76,7 +77,48 @@ function shape(ctx,word,i,style,last) {
     const [box]=layout.get_pixel_extents();
     return {layout,x:box.x,y:box.y,w:Math.max(1,box.width),h:Math.max(1,box.height)};
 }
-function glyph(parent,shape,colour,outline,glow) {
+// Reuse a single worker-normalized 512px PNG across monitors and lines.
+// The player-provided URL is never opened in GNOME Shell.
+export function coverSurface(art) {
+    if(!art?.cover) return null;
+    if(art.surface!==undefined) return art.surface;
+    try {
+        const [path]=GLib.filename_from_uri(art.cover);
+        art.surface=Cairo.ImageSurface.createFromPNG(path);
+    } catch (_) {art.surface=null;}
+    return art.surface;
+}
+
+// The caller provides the letter outlines. Crop to fill the ink bounds
+// without stretching the cover, keeping a palette-coloured rim for contrast.
+function fillLetters(c,surface,col,amount) {
+    const [x,y,right,bottom]=c.pathExtents();
+    const w=right-x,h=bottom-y;
+    if(w<=0 || h<=0) {c.fill();return;}
+    const zoom=Math.max(w/surface.getWidth(),h/surface.getHeight());
+    c.setLineJoin(Cairo.LineJoin.ROUND);
+    c.setSourceRGB(...col);
+    c.fillPreserve();
+    c.setLineWidth(Math.max(1,h*.033));
+    c.strokePreserve();
+    c.clip();
+    c.translate(x+w/2,y+h/2);
+    c.scale(zoom,zoom);
+    c.setSourceSurface(surface,-surface.getWidth()/2,-surface.getHeight()/2);
+    c.paintWithAlpha(amount);
+}
+export function classicInk(parent,label,surface,colour,strong) {
+    const layout=label.get_layout().copy();
+    const {width,height}=label;
+    const actor=layer(parent,0,0,width,height,c=>{
+        c.moveTo(0,0);
+        PangoCairo.layout_path(c,layout);
+        fillLetters(c,surface,rgb(colour.slice(1)),strong?.92:.54);
+    });
+    label.destroy();
+    return actor;
+}
+function glyph(parent,shape,colour,outline,glow,surface=null,strong=false) {
     const {layout,x,y,w,h}=shape;
     const pad=24;
     const width=w+pad*2,height=h+pad*2;
@@ -96,6 +138,7 @@ function glyph(parent,shape,colour,outline,glow) {
         }
         c.setSourceRGB(...col);
         if(outline) {c.setLineWidth(2.3);c.stroke();}
+        else if(surface) fillLetters(c,surface,col,strong?.94:.55);
         else c.fill();
     });
     return {a,raster};
@@ -107,7 +150,7 @@ function placeGlyph(g,item,scale=1) {
     g.scale=scale/g.raster;
     a.set_scale(g.scale,g.scale);
 }
-function makePoster(parent,ctx,words,style,theme,w,h,opt) {
+function makePoster(parent,ctx,words,style,theme,w,h,opt,surface) {
     const shapes=words.map(([,word],i)=>shape(ctx,word,i,style,i===words.length-1));
     const plan=compose(shapes.map(o=>[o.w,o.h]),style);
     const root=group(parent,(w-plan.width)/2,(h-plan.height)/2,plan.width,plan.height);
@@ -123,7 +166,7 @@ function makePoster(parent,ctx,words,style,theme,w,h,opt) {
             const copy=add(root,new Clutter.Clone({source:ghost.a}),ghost.a.x,ghost.a.y,ghost.a.width,ghost.a.height);
             copy.set_scale(ghost.scale,ghost.scale);echo.push(copy);
         }
-        const g=glyph(root,shapes[i],col,false,style===0||style===3);
+        const g=glyph(root,shapes[i],col,false,style===0||style===3,surface,last);
         placeGlyph(g,item,scale);
         return {...g,item,echo,when:words[i][0]};
     });
@@ -187,7 +230,8 @@ function perform(block,time,age,w,h,opt,energy) {
     root.opacity=Math.round(255*(1-enter));
 }
 export class Kinetic {
-    constructor(parent,w,h,opt,album,key) {
+    constructor(parent,w,h,opt,album,key,surface) {
+        this.surface=surface;
         const source=album?.length?album:fallbackThemes;
         this.themes=key==='demo'?source:trackThemes(source,key);
         const ids=compositions.map((_,i)=>i);
@@ -248,7 +292,7 @@ export class Kinetic {
             const locked=compositions.indexOf(opt.poster);
             const style=title?0:locked>=0?locked:this.order[i%this.order.length];
             this.keep=opt.carry && !title && this.key===i-1 && power>0;
-            this.block=words.length?makePoster(this.type,this.ctx,words,style,palette,w,h,opt):null;
+            this.block=words.length?makePoster(this.type,this.ctx,words,style,palette,w,h,opt,this.surface):null;
             if(this.block){
                 this.block.camera=camera;
                 this.block.duration=Math.max(.12,Math.min(.65-.17*power,((rows[i+1]?.[0]??sec+3)-sec)*.45));

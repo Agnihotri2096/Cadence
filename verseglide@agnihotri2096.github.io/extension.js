@@ -11,7 +11,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Stage,layouts,moves} from './stage.js';
 
 const now=()=>GLib.get_monotonic_time()/1e6;
-const defaults={preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
+const defaults={live:true,albumInk:false,preset:'Balanced',poster:'Auto',arrival:'Mixed',provider:'Auto',
     chorusGlow:true,carry:false,clock24:true,clockFallback:false,kinetic:true,player:'Auto',camera:'Auto',background:'Album drift',layout:'Mixed',move:'Mixed',
     accents:true,sleepIdle:true,showSong:true,showPlayback:true,audio:true,clock:true,raise:false,invert:false,primary:false,offsets:{},fps:30};
 const file=(app='verseglide')=>Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),app,'settings.json']));
@@ -53,10 +53,19 @@ export default class Verseglide extends Extension {
         this._source='Waiting for music';
         this._visibility=0;
         this._panel();
+        this._setLive();
+    }
+    _setLive() {
+        this._source=this.settings.live?'Waiting for music':'Wallpaper off';
+        this._statusText();
+        if(!this.settings.live) {
+            this._suspend();
+            this._statusText();
+            return;
+        }
         this._rebuild();
         this._monitors=Main.layoutManager.connect('monitors-changed',()=>this._rebuild());
         this._start();
-        this._checkVisibility();
     }
     _save() {
         const target=file();
@@ -91,6 +100,13 @@ export default class Verseglide extends Extension {
         this._button.add_child(new St.Icon({gicon:Gio.icon_new_for_string(this.path+'/verseglide-symbolic.svg'),style_class:'system-status-icon'}));
         Main.panel.addToStatusArea(this.uuid,this._button);
         const menu=this._button.menu;
+        const live=new PopupMenu.PopupSwitchMenuItem('Live wallpaper',this.settings.live);
+        menu.addMenuItem(live);
+        live.connect('toggled',(_item,on)=>{
+            this.settings.live=on;
+            this._save();
+            this._setLive();
+        });
         this._status=new PopupMenu.PopupMenuItem('Verseglide',{reactive:false});
         menu.addMenuItem(this._status);
         this._detail=new PopupMenu.PopupMenuItem('Waiting for music',{reactive:false});
@@ -134,6 +150,12 @@ export default class Verseglide extends Extension {
         };
         const kinetic=new PopupMenu.PopupSwitchMenuItem('Kinetic type',this.settings.kinetic);
         menu.addMenuItem(kinetic);
+        const ink=new PopupMenu.PopupSwitchMenuItem('Album art in lyrics',this.settings.albumInk);
+        menu.addMenuItem(ink);
+        ink.connect('toggled',(_item,on)=>{
+            this.settings.albumInk=on;
+            this._changed('albumInk');
+        });
         const traditional=[],posters=[];
         kinetic.connect('toggled',(_item,enabled)=>{
             this.settings.kinetic=enabled;
@@ -176,6 +198,7 @@ export default class Verseglide extends Extension {
     }
     _changed(key) {
         this._save();
+        if (!this.settings.live) return;
         if (['provider','demo','player','background','audio','invert','sleepIdle'].includes(key)) this._start();
         this._rebuild();
         this._checkVisibility();
@@ -309,10 +332,7 @@ export default class Verseglide extends Extension {
             if (!s.covered) s.frame(pos,this._rows,n,this._bass*gain,this._kick*gain);
         });
     }
-    disable() {
-        this._enabled=false;
-        this._pending?.cancel();
-        this._pending=null;
+    _suspend() {
         this._stop();
         if (this._timer) GLib.Source.remove(this._timer);
         if (this._visibility) GLib.Source.remove(this._visibility);
@@ -324,6 +344,16 @@ export default class Verseglide extends Extension {
         this._monitors=0;
         this._views.forEach(s=>s.destroy());
         this._views=[];
+        this._track=null;
+        this._art=null;
+        this._rows=[];
+        this._bass=this._kick=this._soundTime=0;
+    }
+    disable() {
+        this._enabled=false;
+        this._pending?.cancel();
+        this._pending=null;
+        this._suspend();
         this._timing?.destroy();
         this._timing=null;
         this._detail?.destroy();
@@ -332,8 +362,6 @@ export default class Verseglide extends Extension {
         this._status=null;
         this._button?.destroy();
         this._button=null;
-        this._track=null;
-        this._art=null;
         this._rows=null;
         this.settings=null;
     }

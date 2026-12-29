@@ -2,7 +2,7 @@
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import St from 'gi://St';
-import {Kinetic} from './kinetic.js';
+import {Kinetic,coverSurface,classicInk} from './kinetic.js';
 
 export const layouts = ['Mixed','Editorial','Anthem','Float','Cascade','Marquee','Lean','Poem','Poster','Steps','Echo','Headliner','Cutout','Swell','Afterimage'];
 export const moves = ['Mixed','Lift','Slide','Spring','Slam','Spin','Fall','Glide','Expand','Flywheel','Fade','Pendulum','Ricochet','Tumble'];
@@ -104,7 +104,8 @@ export class Stage {
             if (drift || opt.background==='Flow' || opt.audio)
                 this.light=image(this.root,art.glow,0,0,w,h);
         }
-        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key):null;
+        this.surface=opt.albumInk?coverSurface(art):null;
+        this.kinetic=opt.kinetic && track?.key?new Kinetic(this.root,w,h,opt,art?.themes,track.key,this.surface):null;
         this.canvas=group(this.root,0,0,w,h);
         this.kineticRow=null;this.clockTime=null;
         if (!track?.key) return;
@@ -168,8 +169,12 @@ export class Stage {
             const headline=layout==='Headliner';
             const face=headline?(final?'Liberation Serif Bold Italic':'IBM Plex Sans SemiBold'):
                 layout==='Cutout' && i%2?'Liberation Serif Bold Italic':emphasis?'Liberation Serif Bold Italic':layout==='Poem'?'Liberation Serif':heavy?'Noto Sans Black':'IBM Plex Sans Bold';
-            const a=type(root,(!title && heavy)?text.toUpperCase():text,face,
+            let a=type(root,(!title && heavy)?text.toUpperCase():text,face,
                 size*(headline?(final?2.05:.76):emphasis?1.18:layout==='Cascade'?1-.33*i/words.length:1),final?accent:white);
+            if(this.surface) {
+                const ink=layout==='Cutout'?(opt.invert?'#fcf9f7':'#181521'):(final?accent:white);
+                a=classicInk(root,a,this.surface,ink,final);
+            }
             const br=(headline && final) || (layout==='Poster' && i===Math.ceil(words.length/2)) ||
                 (layout==='Steps' && i%2===0) || (layout==='Editorial' && final && words.length>=3 && words.length<=5);
             if (i && (br || lineWidth+a.width>maxWidth)) {lines.push([]); lineWidth=0;}
@@ -196,7 +201,7 @@ export class Stage {
                 if (layout==='Cutout') {
                     const chip=rect(block,a.x-gap*.4,cy-size*.53,a.width+gap*.8,size*1.06,k%2?accent:white);
                     block.set_child_below_sibling(chip,a);
-                    a.color=color(opt.invert?'#fcf9f7':'#181521');
+                    if(!this.surface) a.color=color(opt.invert?'#fcf9f7':'#181521');
                     item.chip=chip;
                     item.angle=[-5,4,-2,6][k%4];
                 }

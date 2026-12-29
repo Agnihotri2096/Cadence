@@ -163,7 +163,22 @@ function prune(dir) {
         }
     } finally {files.close(null);}
 }
-export async function prepare(uri,mode,invert,cancel) {
+// An original, offline cover for the panel demo.
+function demoCover() {
+    const colors=[[23,8,66],[90,46,237],[100,235,253],[255,231,174],
+        [255,109,54],[233,16,111],[57,6,81],[23,8,66]];
+    const pixels=new Uint8Array(512*512*3);
+    for(let y=0;y<512;y++) for(let x=0;x<512;x++) {
+        const u=x/512,v=y/512;
+        const wave=1.45*u+v+.25*Math.sin(7*u-4*v)+.22*Math.sin(6*v+3*u);
+        const t=(wave+3)%1*7;
+        const n=Math.floor(t),f=t-n;
+        for(let c=0;c<3;c++) pixels[3*(512*y+x)+c]=colors[n][c]*(1-f)+colors[n+1][c]*f;
+    }
+    return Pixbuf.new_from_bytes(new GLib.Bytes(pixels),GdkPixbuf.Colorspace.RGB,false,8,512,512,1536);
+}
+export async function prepare(uri,mode,invert,cancel,demo=false) {
+    if(demo) uri='verseglide:demo-1';
     const dir=cache+'/art';
     GLib.mkdir_with_parents(dir,0o700);
     const path=dir+'/'+digest(JSON.stringify([uri,mode,invert,5]));
@@ -177,13 +192,13 @@ export async function prepare(uri,mode,invert,cancel) {
     try {prune(dir);} catch (_) {}
     let pic=null;
     if(uri) {
-        try {pic=await cover(uri,cancel);} catch (_) {}
+        try {pic=demo?demoCover():await cover(uri,cancel);} catch (_) {}
     }
     if(cancel.is_cancelled()) return null;
     if(pic) pic.savev(thumb,'png',[],[]);
     const colors=histogram(pic),[h,k]=palette(colors);
     textures(pic,h,k,mode,invert,base,glow);
-    const data={themes:themes(colors),accent:'#'+hex(invert?rgb(h,.72,.42):rgb(k,.48,1)),retry:Boolean(uri && !pic)};
+    const data={themes:demo?[]:themes(colors),accent:'#'+hex(invert?rgb(h,.72,.42):rgb(k,.48,1)),retry:Boolean(uri && !pic)};
     save(meta,data);
     return result(data);
 }
